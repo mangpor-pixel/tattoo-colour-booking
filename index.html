@@ -13,14 +13,13 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <style>
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;font-family:'Prompt',system-ui,sans-serif;color:#f4f0ff;background:#07040f;background-image:radial-gradient(900px 500px at 15% -10%,#3b0b6b66,transparent),radial-gradient(800px 500px at 100% 10%,#06456b55,transparent)}
 .neon{text-shadow:0 0 8px #d946ef,0 0 24px #a21caf}
 .glass{background:#ffffff0a;border:1px solid #ffffff1a;border-radius:18px;backdrop-filter:blur(8px)}
-.tbl{width:34px;height:34px;border-radius:50%;font-size:10px;font-weight:700;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);transition:transform .2s,background .2s,box-shadow .2s;flex:none;cursor:pointer}
+.tbl{width:100%;aspect-ratio:1/1;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:clamp(9px,1.25vw,13px);font-weight:700;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);transition:transform .2s,background .2s,box-shadow .2s;cursor:pointer}
 .tbl:hover{transform:scale(1.25);background:var(--c);color:#000}
 .tbl.sel{background:var(--c);color:#000;box-shadow:0 0 14px var(--c),0 0 0 3px #fff;animation:pop .3s}
 .tbl.bk{border-color:#3f3f46;color:#52525b;background:#18181b;cursor:not-allowed;transform:none}
@@ -73,6 +72,7 @@ const sortKey=id=>id[0]==='A'?-100+(+id.slice(1)):+id;
 const byTable=(a,b)=>sortKey(a.id)-sortKey(b.id);
 const bMin=b=>Math.min(...b.tables.map(t=>sortKey(t.id)));
 const owe=b=>bTotal(b)-(b.paidAmt||0);
+const beers=b=>b.tables.filter(t=>!isA(t.id)).length*3;
 const dateTH=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+(+s.slice(0,4)+543);
 const bTotal=b=>b.tables.reduce((s,t)=>s+price(t),0);
 const SEED=[];
@@ -120,13 +120,13 @@ function xlsxBooking(b){
   return XLSX.write(wb,{bookType:'xlsx',type:'array'});
 }
 function xlsxAll(list){
-  const rows=[['รหัสการจอง','ผู้จอง','เบอร์โทร','โต๊ะ','จำนวนคน','ยอดรวม (บาท)','ชำระแล้ว (บาท)','ค้างโอน (บาท)','สถานะ','เวลาโอน','วันที่จอง','รับโต๊ะแล้ว','หมายเหตุ']];
-  [...list].sort((a,b)=>bMin(a)-bMin(b)).forEach(b=>rows.push([idOf(b)||'รอรหัส',b.name,b.phone,[...b.tables].sort(byTable).map(t=>t.id).join(', '),b.tables.reduce((s,t)=>s+headcount(t),0),bTotal(b),b.paidAmt||0,owe(b),b.paid?'ชำระแล้ว':'ชำระภายหลัง',b.slip?b.slip.slice(0,2)+':'+b.slip.slice(2):'-',dateTH(b.date),b.tables.filter(t=>t.rcv).map(t=>t.id).join(', ')||'-',b.note||'-']));
+  const rows=[['รหัสการจอง','ผู้จอง','เบอร์โทร','โต๊ะ','จำนวนคน','เบียร์ฟรี (ขวด)','ยอดรวม (บาท)','ชำระแล้ว (บาท)','ค้างโอน (บาท)','สถานะ','เวลาโอน','วันที่จอง','รับโต๊ะแล้ว','หมายเหตุ']];
+  [...list].sort((a,b)=>bMin(a)-bMin(b)).forEach(b=>rows.push([idOf(b)||'รอรหัส',b.name,b.phone,[...b.tables].sort(byTable).map(t=>t.id).join(', '),b.tables.reduce((s,t)=>s+headcount(t),0),beers(b),bTotal(b),b.paidAmt||0,owe(b),b.paid?'ชำระแล้ว':'ชำระภายหลัง',b.slip?b.slip.slice(0,2)+':'+b.slip.slice(2):'-',dateTH(b.date),b.tables.filter(t=>t.rcv).map(t=>t.id).join(', ')||'-',b.note||'-']));
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map(()=>({wch:18}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'รายการจอง');
   return XLSX.write(wb,{bookType:'xlsx',type:'array'});
 }
-async function pdfBooking(b){
+async function ticketImage(b){
   try{await document.fonts.load('700 30px Prompt');await document.fonts.load('400 28px Prompt')}catch(e){}
   const rowsT=[...b.tables].sort(byTable),n=rowsT.length;
   const W=1240,H=Math.max(1754,1100+n*56+Math.ceil(n/4)*300);
@@ -156,10 +156,7 @@ async function pdfBooking(b){
       c.fillStyle='#111';F(700,26);c.fillText('โต๊ะ '+t.id,x,yy+sz+34);F(400,20);c.fillText(idOf(b)+'-'+t.id,x,yy+sz+62);
     });
   }
-  const {jsPDF}=window.jspdf,hh=210*H/W;
-  const doc=new jsPDF({unit:'mm',format:[210,hh]});
-  doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,hh);
-  return doc.output('arraybuffer');
+  return new Promise(function(res){cv.toBlob(res,'image/png')});
 }
 
 function RQr({text,size=130}){
@@ -196,6 +193,7 @@ function App(){
   const [dlOk,setDlOk]=useState(false);
   const [lineOpen,setLineOpen]=useState(false);
   const [zoom,setZoom]=useState(null);
+  const [tImg,setTImg]=useState(null);
   const [q,setQ]=useState('');
   const [taken,setTaken]=useState({});
   const [busy,setBusy]=useState(false);
@@ -275,7 +273,7 @@ function App(){
     <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
       <button onClick=${()=>{setAdmin(false);go('home')}} className="flex items-center gap-2 font-extrabold neon">${I('Music4',{size:20})}<span>TATTOO COLOUR</span></button>
       <button onClick=${()=>{setSel({});setEdit(null);stopCam();if(admin)setAdmin(false);else if(auth)setAdmin(true);else{setLerr('');setLoginOpen(true)}}} className=${'flex items-center gap-2 text-sm rounded-full px-4 py-1.5 border transition '+(admin?'bg-fuchsia-600 border-fuchsia-400':'border-white/20 hover:border-fuchsia-400')}>
-        ${I(admin?'User':'ShieldCheck')}${admin?'มุมมองลูกค้า (Customer View)':auth?'มุมมองแอดมิน (Admin Dashboard)':'เข้าสู่ระบบผู้ดูแล'}
+        ${I(admin?'User':'ShieldCheck')}<span className="hidden sm:inline">${admin?'มุมมองลูกค้า (Customer View)':auth?'มุมมองแอดมิน (Admin Dashboard)':'เข้าสู่ระบบผู้ดูแล'}</span><span className="sm:hidden">${admin?'ลูกค้า':auth?'แอดมิน':'ผู้ดูแล'}</span>
       </button>
     </div>
   </header>`;
@@ -296,7 +294,7 @@ function App(){
       <div className="mt-8 flex flex-wrap gap-3"><button className="btn text-lg flex items-center gap-2" onClick=${()=>go('plan')}>${I('Armchair',{size:20})}เลือกโต๊ะ</button><button className="rounded-2xl border border-white/30 px-5 py-3 hover:bg-white/10 transition flex items-center gap-2" onClick=${shareLink}>${I('Share2')}แชร์ลิงก์ให้เพื่อน</button>${ticket&&html`<button className="rounded-2xl border border-fuchsia-400/60 px-5 py-3 hover:bg-fuchsia-500/20 transition flex items-center gap-2" onClick=${()=>go('ticket')}>${I('Ticket')}ดูตั๋วของฉัน</button>`}</div>
     </section>
     <h2 className="text-2xl font-bold mt-10 mb-4">ราคาโต๊ะแต่ละโซน</h2>
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
       ${ZP.map(([k,z])=>html`<div key=${k} className="glass p-5 transition hover:-translate-y-1" style=${{borderColor:z.c+'88',boxShadow:'0 0 24px '+z.c+'22'}}>
         <div className="w-4 h-4 rounded-full mb-3" style=${{background:z.c,boxShadow:'0 0 12px '+z.c}}></div>
         <div className="font-bold" style=${{color:z.c}}>โซน${z.name}</div>
@@ -364,9 +362,9 @@ function App(){
       </div>
       ${infoBox}
       <div className="glass p-4 overflow-x-auto">
-        <div style=${{minWidth:800}} className="flex flex-col items-center">
+        <div style=${{minWidth:620,maxWidth:1000,margin:'0 auto'}} className="flex flex-col items-center w-full">
           <div className="w-3/4 text-center py-4 rounded-b-[60px] font-extrabold tracking-widest neon border border-fuchsia-500/50" style=${{background:'linear-gradient(#a21caf55,transparent)'}}><div className="text-2xl">STAGE</div><div className="text-xs font-normal tracking-normal text-red-300">เวทีกว้าง 15 เมตร</div></div>
-          <div style=${{display:'grid',gridTemplateColumns:'34px 34px 20px repeat(6,34px) 28px repeat(8,34px)',gap:6,marginTop:24}}>${GRID.map((t,i)=>t?(t.tree?html`<div key=${'e'+i} className="text-2xl text-center leading-[34px]">🌳</div>`:tb(t)):html`<div key=${'e'+i}></div>`)}</div>
+          <div style=${{display:'grid',width:'100%',gridTemplateColumns:'repeat(2,minmax(28px,1fr)) minmax(12px,.5fr) repeat(6,minmax(28px,1fr)) minmax(16px,.7fr) repeat(8,minmax(28px,1fr))',gap:'clamp(3px,.5vw,8px)',marginTop:24}}>${GRID.map((t,i)=>t?(t.tree?html`<div key=${'e'+i} className="flex items-center justify-center aspect-square text-[clamp(16px,2.4vw,28px)]">🌳</div>`:tb(t)):html`<div key=${'e'+i}></div>`)}</div>
           <div className="mt-6 w-full flex justify-between items-center text-xs"><span className="border border-white px-3 py-1 font-bold">ENTRANCE</span><span className="flex items-center gap-1">${I('MapPin')}จุดลงทะเบียน</span></div>
         </div>
       </div>
@@ -429,7 +427,7 @@ function App(){
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 mt-5">
-        ${dlOk?html`<button key="pdf" className="btn flex items-center justify-center gap-2" onClick=${()=>dl('pdf')}>${I('FileText')}ดาวน์โหลด PDF</button><button key="xlsx" className="btn flex items-center justify-center gap-2" onClick=${()=>dl('xlsx')}>${I('FileSpreadsheet')}ดาวน์โหลด Excel</button>`:html`<div className="col-span-2 text-xs text-white/50 text-center">การดาวน์โหลดไฟล์ไม่พร้อมใช้งานในมุมมองนี้</div>`}
+        <button className="col-span-2 btn flex items-center justify-center gap-2" onClick=${openImg}>${I('Download')}บันทึกรูปภาพ</button>
         <a href=${lineMsgUrl(ticketText(ticket))} target="_blank" rel="noopener noreferrer" onClick=${()=>copyTxt(ticketText(ticket))} className="col-span-2 btn flex items-center justify-center gap-2" style=${{background:'linear-gradient(90deg,#06c755,#049a43)'}}>${I('MessageCircle')}ส่งตั๋วการจองให้ร้านใน LINE</a><button className="col-span-2 py-3 rounded-2xl border border-white/30 hover:bg-white/10 transition font-bold" onClick=${()=>go('home')}>กลับไปหน้าแรก</button>
       </div>
     </div>`;
@@ -441,15 +439,20 @@ function App(){
   
   
   const dlMsg={saved:'บันทึกไฟล์แล้ว',declined:'ยกเลิกการดาวน์โหลด'};
-  const dl=async kind=>{
+  const openImg=async()=>{
     if(!ticket)return;
-    try{
-      const nm='booking-'+(ticket.id||'tattoo-colour');let r;
-      if(kind==='xlsx'){if(!window.XLSX)throw 0;r=await saveFile(nm+'.xlsx',xlsxBooking(ticket))}
-      else{if(!window.jspdf)throw 0;r=await saveFile(nm+'.pdf',await pdfBooking(ticket))}
-      say(dlMsg[r]||'ดาวน์โหลดไม่สำเร็จ ('+r+')');
-    }catch(e){say('สร้างไฟล์ไม่สำเร็จ กรุณาลองใหม่')}
+    try{const blob=await ticketImage(ticket);if(!blob)throw 0;setTImg({url:URL.createObjectURL(blob),blob,name:'ticket-'+(ticket.id||'tattoo-colour')+'.png'})}
+    catch(e){say('สร้างรูปไม่สำเร็จ กรุณาลองใหม่')}
   };
+  const closeImg=()=>{if(tImg)URL.revokeObjectURL(tImg.url);setTImg(null)};
+  const saveImg=async()=>{
+    const f=new File([tImg.blob],tImg.name,{type:'image/png'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'ตั๋วจองโต๊ะ Tattoo Colour'});return}}
+    catch(e){if(e&&e.name==='AbortError')return}
+    const r=await saveFile(tImg.name,tImg.blob);
+    say(r==='saved'?'บันทึกรูปแล้ว (ดูในโฟลเดอร์ดาวน์โหลด)':'บันทึกอัตโนมัติไม่ได้ กดค้างที่รูปแล้วเลือกบันทึกรูปภาพ');
+  };
+  const imgModal=()=>!tImg?null:html`<div className="fixed inset-0 z-40 bg-black/85 overflow-y-auto p-4" onClick=${closeImg}><div className="max-w-md mx-auto space-y-3" onClick=${e=>e.stopPropagation()}><img src=${tImg.url} alt="ตั๋วการจอง" className="w-full rounded-xl bg-white"/><p className="text-sm text-white/70 text-center">กดค้างที่รูปแล้วเลือก บันทึกรูปภาพ หรือกดปุ่มด้านล่าง</p><button className="btn w-full" onClick=${saveImg}>บันทึกรูปภาพลงเครื่อง</button><button className="w-full rounded-xl border border-white/30 py-2 hover:bg-white/10" onClick=${closeImg}>ปิด</button></div></div>`;
   const exportAll=async()=>say(dlMsg[await saveFile('tattoo-colour-bookings.xlsx',xlsxAll(bookings))]||'ดาวน์โหลดไม่สำเร็จ');
   const copyTxt=async txt=>{try{await navigator.clipboard.writeText(txt);say('คัดลอกข้อความแล้ว')}catch(e){say('คัดลอกอัตโนมัติไม่ได้ กรุณากดที่ข้อความเพื่อเลือกแล้วคัดลอก')}};
   const zoomModal=()=>!zoom?null:html`<div className="fixed inset-0 z-40 bg-black/85 overflow-y-auto p-4" onClick=${()=>setZoom(null)}><img src=${zoom} alt="" className="mx-auto max-w-full md:max-w-xl rounded-2xl"/><div className="text-center text-sm text-white/60 mt-3">แตะที่ใดก็ได้เพื่อปิด</div></div>`;
@@ -606,29 +609,39 @@ function App(){
     const sum=f=>bookings.filter(f).reduce((s,b)=>s+bTotal(b),0);
     const n=booked.size,free=SELL-n;
     const rc=bookings.reduce((s,b)=>s+b.tables.filter(t=>t.rcv).length,0);
+    const beerPaid=bookings.filter(b=>b.paid).reduce((s,b)=>s+beers(b),0),beerAll=bookings.reduce((s,b)=>s+beers(b),0);
     const qq=q.trim().toUpperCase();
     const hit=b=>!qq||(qq[0]==='-'?b.tables.some(t=>String(t.id).toUpperCase()===qq.slice(1)):((idOf(b)||'').toUpperCase().includes(qq)||b.tables.some(t=>((idOf(b)||'')+'-'+t.id).toUpperCase().includes(qq))||b.name.toUpperCase().includes(qq)||String(b.phone).includes(qq)));
     const rows=[...bookings].sort((a,b)=>bMin(a)-bMin(b)).filter(hit);
-    const card=(l,v,ic)=>html`<div className="glass p-5"><div className="flex items-center gap-2 text-white/60 text-sm">${I(ic)}${l}</div><div className="text-2xl font-extrabold mt-1 neon">${v}</div></div>`;
+    const cards=html`<div className="lg:hidden space-y-3">${rows.map(b=>html`<div key=${b.uid} className="glass p-4 text-sm space-y-2">
+      <div className="flex justify-between items-start gap-2"><div><div className="font-bold">${b.name}</div><div className="text-xs text-white/50">${b.phone} · ${dateTH(b.date)}</div></div><span className=${'px-2 py-0.5 rounded-full text-xs '+(b.paid?'bg-emerald-700':'bg-amber-700')}>${b.paid?'ชำระแล้ว':'ชำระภายหลัง'}</span></div>
+      <div className="space-y-1">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id} className="flex flex-wrap items-center gap-2"><b>${idOf(b)?idOf(b)+'-'+t.id:'โต๊ะ '+t.id}</b><span className="text-xs text-white/50">${isA(t.id)?t.n+' ท่าน':ex(t)?'+เก้าอี้ '+ex(t):''}</span>${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</div>
+      <div className="flex flex-wrap justify-between gap-2 text-xs text-white/70"><span>เบียร์ฟรี ${beers(b)} ขวด</span><span>ยอด ฿${fmt(bTotal(b))}</span>${owe(b)>0?html`<span className="text-amber-300">ค้างโอน ฿${fmt(owe(b))}</span>`:''}</div>
+      ${b.note?html`<div className="text-xs text-white/50">หมายเหตุ: ${b.note}</div>`:''}
+      <div className="flex flex-wrap gap-2 pt-1">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}<button className="border border-white/30 rounded-lg px-3 py-1" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button><button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button></div></div>`)}
+      ${!rows.length&&html`<div className="glass p-6 text-center text-white/50">${bookings.length?'ไม่พบรายการที่ค้นหา':'ยังไม่มีการจอง'}</div>`}</div>`;
+    const card=(l,v,ic,sub)=>html`<div className="glass p-5"><div className="flex items-center gap-2 text-white/60 text-sm">${I(ic)}${l}</div><div className="text-2xl font-extrabold mt-1 neon">${v}</div>${sub&&html`<div className="text-xs text-white/50 mt-1">${sub}</div>`}</div>`;
     return html`<div className="fade space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">แดชบอร์ดผู้ดูแลระบบ</h2><div className="text-sm text-white/70 flex items-center gap-3"><span>${auth?auth.phone+' · '+(auth.role==='owner'?'เจ้าของระบบ':'ผู้ดูแล'):''}</span><button className="border border-white/30 rounded-lg px-3 py-1 hover:bg-white/10" onClick=${logout}>ออกจากระบบ</button></div></div>
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">${card('ยอดที่ชำระแล้ว','฿'+fmt(bookings.reduce((s,b)=>s+(b.paidAmt||0),0)),'Banknote')}${card('ค้างโอน','฿'+fmt(bookings.reduce((s,b)=>s+Math.max(0,owe(b)),0)),'Hourglass')}${card('จองแล้ว / ว่าง',n+' / '+free,'Armchair')}${card('จำนวนการจอง',bookings.length,'Ticket')}${card('รับโต๊ะแล้ว',rc+' / '+n,'CheckCircle2')}</div>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">${card('ยอดที่ชำระแล้ว','฿'+fmt(bookings.reduce((s,b)=>s+(b.paidAmt||0),0)),'Banknote')}${card('ค้างโอน','฿'+fmt(bookings.reduce((s,b)=>s+Math.max(0,owe(b)),0)),'Hourglass')}${card('จองแล้ว / ว่าง',n+' / '+free,'Armchair')}${card('จำนวนการจอง',bookings.length,'Ticket')}${card('รับโต๊ะแล้ว',rc+' / '+n,'CheckCircle2')}${card('เบียร์ฟรี (ชำระแล้ว / ภายหลัง)',beerPaid+' / '+(beerAll-beerPaid)+' ขวด','Beer','รวมทั้งหมด '+beerAll+' ขวด')}</div>
       <div className="glass p-1"><div className="h-3 rounded-full bg-fuchsia-500" style=${{width:(n/SELL*100)+'%',transition:'width .5s'}}></div></div>
       ${scanBox()}
       ${plan()}
       <input className="inp" placeholder="ค้นหารายการจอง: พิมพ์ - ตามด้วยเลขโต๊ะ เช่น -A3 หรือ -12 (หรือรหัส / ชื่อ / เบอร์โทร)" value=${q} onChange=${e=>setQ(e.target.value)}/>
-      <div className="glass overflow-x-auto"><table className="w-full text-sm min-w-[900px]">
-        <thead className="text-left text-white/50"><tr>${['รหัสการจอง','ผู้จอง','โต๊ะ','ยอด','การชำระเงิน','วันที่จอง','หมายเหตุ',''].map((h,i)=>html`<th key=${i} className="p-3 font-medium">${h}</th>`)}</tr></thead>
+      ${cards}
+      <div className="glass overflow-x-auto hidden lg:block"><table className="w-full text-sm min-w-[900px]">
+        <thead className="text-left text-white/50"><tr>${['รหัสการจอง','ผู้จอง','โต๊ะ','เบียร์ฟรี','ยอด','การชำระเงิน','วันที่จอง','หมายเหตุ',''].map((h,i)=>html`<th key=${i} className="p-3 font-medium">${h}</th>`)}</tr></thead>
         <tbody>${rows.map(b=>html`<tr key=${b.uid} className="border-t border-white/10 align-top">
           <td className="p-3 font-medium">${idOf(b)?[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${idOf(b)}-${t.id}</div>`):html`<span className="text-white/40">รอรหัส</span>`}</td>
           <td className="p-3">${b.name}<div className="text-xs text-white/50">${b.phone}</div></td>
           <td className="p-3">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${t.id+(isA(t.id)?' ('+t.n+' ท่าน)':ex(t)?' +เก้าอี้ '+ex(t):'')} ${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5 hover:bg-emerald-500/20" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</td>
+          <td className="p-3">${beers(b)?html`<b className=${b.paid?'':'text-white/40'}>${beers(b)}</b>`:'-'}${beers(b)?' ขวด':''}</td>
           <td className="p-3">฿${fmt(bTotal(b))}</td>
           <td className="p-3"><span className=${'px-2 py-0.5 rounded-full text-xs '+(b.paid?'bg-emerald-700':'bg-amber-700')}>${b.paid?'ชำระแล้ว':'ชำระภายหลัง'}</span>${b.paid&&b.slip?html`<div className="text-xs text-white/50 mt-1">โอน ${b.slip.slice(0,2)}:${b.slip.slice(2)}</div>`:''}${owe(b)>0?html`<div className="text-xs text-amber-300 mt-1">ค้างโอน ฿${fmt(owe(b))}</div>`:''}</td>
           <td className="p-3 text-white/50">${dateTH(b.date)}</td>
           <td className="p-3 text-white/50">${b.note||'-'}</td>
           <td className="p-3 whitespace-nowrap">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1 mr-2 hover:bg-fuchsia-500/20" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}<button className="border border-white/30 rounded-lg px-3 py-1 mr-2 hover:bg-white/10" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button><button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1 hover:bg-red-500/20" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button></td></tr>`)}
-          ${!rows.length&&html`<tr><td colSpan="8" className="p-6 text-center text-white/50">${bookings.length?'ไม่พบรายการที่ค้นหา':'ยังไม่มีการจอง'}</td></tr>`}</tbody></table></div>
+          ${!rows.length&&html`<tr><td colSpan="9" className="p-6 text-center text-white/50">${bookings.length?'ไม่พบรายการที่ค้นหา':'ยังไม่มีการจอง'}</td></tr>`}</tbody></table></div>
       ${dbBox()}
     </div>`;
   };
@@ -640,6 +653,7 @@ function App(){
     ${loginModal()}
     ${lineModal()}
     ${zoomModal()}
+    ${imgModal()}
     ${toast&&html`<div className="fade fixed left-1/2 -translate-x-1/2 bottom-24 z-50 glass px-5 py-3 text-sm bg-black/80">${toast}</div>`}
   </div>`;
 }
