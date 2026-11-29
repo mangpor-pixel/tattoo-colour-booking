@@ -196,6 +196,7 @@ function App(){
   const [dlOk,setDlOk]=useState(false);
   const [lineOpen,setLineOpen]=useState(false);
   const [zoom,setZoom]=useState(null);
+  const [q,setQ]=useState('');
   const [taken,setTaken]=useState({});
   const [busy,setBusy]=useState(false);
   const [holdId,setHoldId]=useState('');
@@ -605,7 +606,9 @@ function App(){
     const sum=f=>bookings.filter(f).reduce((s,b)=>s+bTotal(b),0);
     const n=booked.size,free=SELL-n;
     const rc=bookings.reduce((s,b)=>s+b.tables.filter(t=>t.rcv).length,0);
-    const rows=[...bookings].sort((a,b)=>bMin(a)-bMin(b));
+    const qq=q.trim().toUpperCase();
+    const hit=b=>!qq||(qq[0]==='-'?b.tables.some(t=>String(t.id).toUpperCase()===qq.slice(1)):((idOf(b)||'').toUpperCase().includes(qq)||b.tables.some(t=>((idOf(b)||'')+'-'+t.id).toUpperCase().includes(qq))||b.name.toUpperCase().includes(qq)||String(b.phone).includes(qq)));
+    const rows=[...bookings].sort((a,b)=>bMin(a)-bMin(b)).filter(hit);
     const card=(l,v,ic)=>html`<div className="glass p-5"><div className="flex items-center gap-2 text-white/60 text-sm">${I(ic)}${l}</div><div className="text-2xl font-extrabold mt-1 neon">${v}</div></div>`;
     return html`<div className="fade space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">แดชบอร์ดผู้ดูแลระบบ</h2><div className="text-sm text-white/70 flex items-center gap-3"><span>${auth?auth.phone+' · '+(auth.role==='owner'?'เจ้าของระบบ':'ผู้ดูแล'):''}</span><button className="border border-white/30 rounded-lg px-3 py-1 hover:bg-white/10" onClick=${logout}>ออกจากระบบ</button></div></div>
@@ -613,18 +616,19 @@ function App(){
       <div className="glass p-1"><div className="h-3 rounded-full bg-fuchsia-500" style=${{width:(n/SELL*100)+'%',transition:'width .5s'}}></div></div>
       ${scanBox()}
       ${plan()}
+      <input className="inp" placeholder="ค้นหารายการจอง: พิมพ์ - ตามด้วยเลขโต๊ะ เช่น -A3 หรือ -12 (หรือรหัส / ชื่อ / เบอร์โทร)" value=${q} onChange=${e=>setQ(e.target.value)}/>
       <div className="glass overflow-x-auto"><table className="w-full text-sm min-w-[900px]">
         <thead className="text-left text-white/50"><tr>${['รหัสการจอง','ผู้จอง','โต๊ะ','ยอด','การชำระเงิน','วันที่จอง','หมายเหตุ',''].map((h,i)=>html`<th key=${i} className="p-3 font-medium">${h}</th>`)}</tr></thead>
         <tbody>${rows.map(b=>html`<tr key=${b.uid} className="border-t border-white/10 align-top">
-          <td className="p-3 font-medium">${idOf(b)||html`<span className="text-white/40">รอรหัส</span>`}</td>
+          <td className="p-3 font-medium">${idOf(b)?[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${idOf(b)}-${t.id}</div>`):html`<span className="text-white/40">รอรหัส</span>`}</td>
           <td className="p-3">${b.name}<div className="text-xs text-white/50">${b.phone}</div></td>
-          <td className="p-3">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${t.id+(isA(t.id)?' ('+t.n+' ท่าน)':ex(t)?' +เก้าอี้ '+ex(t):'')} <span className="text-xs text-white/40">${idOf(b)?idOf(b)+'-'+t.id:''}</span> ${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:html`<span className="text-white/30 text-xs">ยังไม่รับ</span>`}</div>`)}</td>
+          <td className="p-3">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${t.id+(isA(t.id)?' ('+t.n+' ท่าน)':ex(t)?' +เก้าอี้ '+ex(t):'')} ${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5 hover:bg-emerald-500/20" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</td>
           <td className="p-3">฿${fmt(bTotal(b))}</td>
           <td className="p-3"><span className=${'px-2 py-0.5 rounded-full text-xs '+(b.paid?'bg-emerald-700':'bg-amber-700')}>${b.paid?'ชำระแล้ว':'ชำระภายหลัง'}</span>${b.paid&&b.slip?html`<div className="text-xs text-white/50 mt-1">โอน ${b.slip.slice(0,2)}:${b.slip.slice(2)}</div>`:''}${owe(b)>0?html`<div className="text-xs text-amber-300 mt-1">ค้างโอน ฿${fmt(owe(b))}</div>`:''}</td>
           <td className="p-3 text-white/50">${dateTH(b.date)}</td>
           <td className="p-3 text-white/50">${b.note||'-'}</td>
           <td className="p-3 whitespace-nowrap">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1 mr-2 hover:bg-fuchsia-500/20" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}<button className="border border-white/30 rounded-lg px-3 py-1 mr-2 hover:bg-white/10" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button><button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1 hover:bg-red-500/20" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button></td></tr>`)}
-          ${!bookings.length&&html`<tr><td colSpan="8" className="p-6 text-center text-white/50">ยังไม่มีการจอง</td></tr>`}</tbody></table></div>
+          ${!rows.length&&html`<tr><td colSpan="8" className="p-6 text-center text-white/50">${bookings.length?'ไม่พบรายการที่ค้นหา':'ยังไม่มีการจอง'}</td></tr>`}</tbody></table></div>
       ${dbBox()}
     </div>`;
   };
