@@ -22,10 +22,10 @@ body{margin:0;font-family:'Prompt',system-ui,sans-serif;color:#f4f0ff;background
 .tbl{width:100%;aspect-ratio:1/1;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:clamp(9px,1.25vw,13px);font-weight:700;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);transition:transform .2s,background .2s,box-shadow .2s;cursor:pointer}
 .tbl:hover{transform:scale(1.25);background:var(--c);color:#000}
 .tbl.sel{background:var(--c);color:#000;box-shadow:0 0 14px var(--c),0 0 0 3px #fff;animation:pop .3s}
-.tbl.bk{border-color:#3f3f46;color:#52525b;background:#18181b;cursor:not-allowed;transform:none}
+.tbl.bk{border-color:#3f3f46;color:#8b8b95;background:#18181b;cursor:not-allowed;transform:none}
 .tbl.pend{border-color:#f59e0b;color:#f59e0b}
-.tbl.rcv{position:relative;border-color:#f8fafc;color:#0b0b12;background:#f8fafc;box-shadow:0 0 12px #ffffff88}
-.tbl.rcv::after{content:'\2713';position:absolute;right:-5px;top:-6px;width:15px;height:15px;border-radius:50%;background:#000;color:#fff;border:1.5px solid #f8fafc;font-size:9px;line-height:12px;text-align:center}
+.tbl.rcv{position:relative;border-radius:32%;border-color:var(--c);color:#0b0b12;background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 70%,#fff));box-shadow:0 0 0 2px #0b0b12,0 0 0 3.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
+.tbl.rcv::after{content:'\2713';position:absolute;right:-6px;top:-7px;width:15px;height:15px;border-radius:50%;background:#0b0b12;color:#fff;border:1.5px solid var(--c);font-size:9px;line-height:12px;text-align:center}
 @keyframes pop{50%{transform:scale(1.4)}}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .fade{animation:fade .35s ease both}
@@ -323,7 +323,7 @@ function App(){
   const tb=t=>{
     const z=ZN[t.zone],bk=booked.has(t.id)||(taken[t.id]==='held'&&!(t.id in sel)),dim=filter!=='all'&&filter!==t.zone;
     return html`<button key=${t.id} onMouseEnter=${()=>setInfo(t.id)} onClick=${()=>{setInfo(t.id);toggle(t.id)}}
-      className=${'tbl'+(t.id in sel?' sel':'')+(bk?' bk':'')+(admin&&pend.has(t.id)?' pend':'')+(admin&&rcvSet.has(t.id)?' rcv':'')} style=${{'--c':z.c,opacity:dim?.12:(z.res?.7:1),pointerEvents:dim?'none':'auto'}} aria-label=${'โต๊ะ '+t.id}>${bk&&!admin?'✕':t.id}</button>`;
+      className=${'tbl'+(t.id in sel?' sel':'')+(bk?' bk':'')+(admin&&pend.has(t.id)?' pend':'')+(admin&&rcvSet.has(t.id)?' rcv':'')} style=${{'--c':z.c,opacity:dim?.12:(z.res?.7:1),pointerEvents:dim?'none':'auto'}} aria-label=${'โต๊ะ '+t.id}>${t.id}</button>`;
   };
   const it=info&&TM[info];
   const infoBox=html`<div className="glass px-4 py-3 text-sm min-h-[52px] flex items-center flex-wrap gap-x-5 gap-y-1">
@@ -363,7 +363,7 @@ function App(){
         <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full border-2 border-fuchsia-400"></i>ว่าง</span>
         <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full bg-fuchsia-400 ring-2 ring-white"></i>กำลังเลือก</span>
         <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full bg-zinc-800 border-2 border-zinc-600"></i>จองแล้ว</span>
-        <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full bg-yellow-400/70"></i>โซน A (เหลือง) ฿600/คน</span>${admin&&html`<span key="lg1" className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full bg-white"></i>รับโต๊ะแล้ว (สีขาว + ติ๊กถูก)</span><span key="lg2" className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full border-2 border-amber-400"></i>ชำระภายหลัง (ขอบส้ม)</span>`}
+        <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full bg-yellow-400/70"></i>โซน A (เหลือง) ฿600/คน</span>${admin&&html`<span key="lg1" className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-[4px] bg-gradient-to-br from-purple-400 via-sky-400 to-rose-400"></i>รับโต๊ะแล้ว (ทรงสี่เหลี่ยมมน เต็มสีโซน + ติ๊กถูก)</span><span key="lg2" className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-full border-2 border-amber-400"></i>ชำระภายหลัง (ขอบส้ม)</span>`}
       </div>
       ${infoBox}
       <div className="glass p-4 overflow-x-auto">
