@@ -51,7 +51,7 @@ const ZP=Object.entries(ZN).filter(([k,z])=>!z.res);
 const CL={p:'purple',b:'blue',r:'red',g:'green'};
 // p=ม่วง b=ฟ้า r=แดง g=เขียว T=ต้นไม้ .=ช่องว่าง (ตามผังโต๊ะ)
 const LEFT=['rbpppp','rbpppp','rbbbbb','rbbbbb','rrrrrr','grrrrr','grrrrT','.ggggT','..gggg','...ggg','...ggg','...ggg','...ggg'];
-const RIGHT=['pppppr..','ppppbr..','bbbbbrrg','bbbbbrrg','rrrrrTrg','rrrrrTrg','rrrrrggg','rrggggg.','rrggggg.','ggggggg.','ggggg...','gg......','gg......'];
+const RIGHT=['ppppbr..','ppppbr..','bbbbbrrg','bbbbbrrg','rrrrrTrg','rrrrrTrg','rrrrrggg','rrggggg.','rrggggg.','ggggggg.','ggggg...','gg......','gg......'];
 const T=[],GRID=[];
 let nA=1,nL=1,nR=71;
 const mk=(ch,side)=>{if(ch==='.')return null;if(ch==='T')return{tree:true};const t=side==='A'?{id:'A'+(nA++),zone:'yellow'}:{id:''+(side==='L'?nL++:nR++),zone:CL[ch]};T.push(t);return t};
@@ -199,6 +199,8 @@ function App(){
   const [lineOpen,setLineOpen]=useState(false);
   const [zoom,setZoom]=useState(null);
   const [tImg,setTImg]=useState(null);
+  const [slipView,setSlipView]=useState(null);
+  const role=auth?auth.role:'',canEdit=role==='owner'||role==='staff',canCancel=role==='owner';
   const [q,setQ]=useState('');
   const [taken,setTaken]=useState({});
   const [busy,setBusy]=useState(false);
@@ -239,6 +241,7 @@ function App(){
   },[left,view]);
 
   const toggle=id=>{
+    if(admin&&!canEdit)return;
     if(admin&&booked.has(id)){const b=bookings.find(b=>b.tables.some(t=>t.id===id));if(b)setEdit(JSON.parse(JSON.stringify(b)));else say('กำลังโหลดข้อมูล กรุณาลองใหม่อีกครั้ง');return}
     if(booked.has(id)){say('โต๊ะ '+id+' ถูกจองแล้ว');return}
     if(taken[id]==='held'&&!(id in sel)){say('โต๊ะ '+id+' มีคนกำลังทำรายการอยู่ (ล็อกไว้ 10 นาที)');return}
@@ -374,7 +377,7 @@ function App(){
         </div>
       </div>
     </section>
-    ${admin?adminPanel():cart}
+    ${admin?(canEdit?adminPanel():viewNote()):cart}
     ${!admin&&items.length>0&&html`<div className="lg:hidden fixed left-0 right-0 bottom-0 z-20 p-3 bg-[#0c0618] border-t border-fuchsia-500/40 flex items-center justify-between" style=${{paddingBottom:'calc(.75rem + env(safe-area-inset-bottom,0px))'}}>
       <div><div className="text-xs text-white/60">${ids.length} โต๊ะ · ${people} ท่าน</div><div className="font-extrabold text-lg">฿${fmt(net)}</div></div>
       <button className="btn" onClick=${startCheckout}>ชำระเงิน</button></div>`}
@@ -547,11 +550,30 @@ function App(){
     ${cam&&html`<video ref=${videoRef} playsInline muted className="w-full max-w-sm rounded-xl border border-white/20"></video>`}
     ${scan&&html`<div className=${'text-sm rounded-xl px-4 py-2 '+(scan.ok?'bg-emerald-900/60 text-emerald-300':'bg-red-900/60 text-red-300')}>${scan.msg}</div>`}
   </div>`;
+  const viewNote=()=>html`<aside className="glass p-5 lg:sticky self-start space-y-2" style=${{top:'calc(env(safe-area-inset-top,0px) + 72px)'}}><h3 className="font-bold text-lg flex items-center gap-2">${I('Eye')}ดูอย่างเดียว</h3><p className="text-sm text-white/70">บัญชีนี้ดูข้อมูลได้อย่างเดียว ไม่สามารถจอง แก้ไข รับโต๊ะ หรือรับชำระเงินได้</p></aside>`;
+  const viewSlip=async b=>{setBusy(true);const r=await call('slip',{uid:b.uid});setBusy(false);if(!r.ok)return say(r.error||'เปิดสลิปไม่ได้');setSlipView(r.data)};
+  const slipModal=()=>!slipView?null:html`<div className="fixed inset-0 z-40 bg-black/85 overflow-y-auto p-4" onClick=${()=>setSlipView(null)}><img src=${slipView} alt="สลิป" className="mx-auto max-w-full md:max-w-lg rounded-xl"/><div className="text-center text-sm text-white/60 mt-3">แตะที่ใดก็ได้เพื่อปิด</div></div>`;
+  const pickSlip=(o,set)=>e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    if(!f.type.startsWith('image/'))return say('กรุณาเลือกไฟล์รูปภาพ');
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);set({...o,slipData:c.toDataURL('image/jpeg',0.82)})};im.onerror=()=>say('อ่านไฟล์รูปไม่ได้');im.src=r.result};
+    r.readAsDataURL(f);
+  };
+  const slipAttach=(o,set)=>html`<div className="rounded-xl bg-black/30 p-3 space-y-2">
+    <div className="text-xs text-white/60">สลิปการโอน (ถ่ายรูปหรือแนบไฟล์)</div>
+    <div className="grid grid-cols-2 gap-2">
+      <label className="btn text-center text-sm cursor-pointer">ถ่ายรูปสลิป<input type="file" accept="image/*" capture="environment" className="hidden" onChange=${pickSlip(o,set)}/></label>
+      <label className="rounded-xl border border-white/30 text-center text-sm py-3 cursor-pointer hover:bg-white/10">แนบไฟล์สลิป<input type="file" accept="image/*" className="hidden" onChange=${pickSlip(o,set)}/></label>
+    </div>
+    ${o.slipData?html`<div className="relative"><img src=${o.slipData} alt="สลิป" className="max-h-48 mx-auto rounded-lg"/><button className="absolute top-1 right-1 bg-black/70 rounded-full px-2 text-xs" onClick=${()=>set({...o,slipData:null})}>ลบ</button></div>`:(o.slipUrl?html`<div className="text-xs text-emerald-300">มีสลิปที่บันทึกไว้แล้ว (กด ดูสลิป ในรายการ) ถ่ายหรือแนบใหม่เพื่อแทนที่</div>`:html`<div className="text-xs text-white/40">ยังไม่ได้แนบสลิป (ไม่บังคับ)</div>`)}
+  </div>`;
   const fld=(l,v,f,ph,type)=>html`<label className="block text-xs text-white/60">${l}<input type=${type||'text'} className="inp mt-1" placeholder=${ph||''} value=${v} onChange=${e=>f(e.target.value)}/></label>`;
   const payBox=(o,set)=>html`<div className="space-y-2">
     <div className="grid grid-cols-2 gap-2">${[[true,'ชำระแล้ว'],[false,'ชำระภายหลัง']].map(([v,l])=>html`<button key=${l} onClick=${()=>set({...o,paid:v,slip:v&&!o.slip?hm(new Date()):o.slip})} className=${'rounded-xl py-2 text-sm border transition '+(o.paid===v?(v?'bg-emerald-600 border-emerald-400':'bg-amber-600 border-amber-400'):'border-white/25')}>${l}</button>`)}</div>
     ${o.paid&&fld('เวลาที่โอนตามสลิป',o.slip?o.slip.slice(0,2)+':'+o.slip.slice(2):'',v=>set({...o,slip:v.replace(':','')}),'','time')}
     ${o.paid&&o.slip&&html`<div className="text-sm">รหัสการจอง <b className="neon">${idOf(o)}</b></div>`}
+    ${o.paid&&slipAttach(o,set)}
   </div>`;
   const adminCreate=async()=>{
     if(busy)return;
@@ -559,10 +581,10 @@ function App(){
     if(af.name.trim().length<2)return say('กรุณากรอกชื่อผู้จอง');
     if(af.paid&&(af.slip||'').length!==4)return say('กรุณาระบุเวลาที่โอนตามสลิป');
     setBusy(true);
-    const r=await call('adminBook',{booking:{name:af.name.trim(),phone:af.phone,note:af.note,date:af.date,paid:af.paid,slip:af.paid?af.slip:'',tables:items.map(t=>isA(t.id)?{id:t.id,n:t.n}:{id:t.id,chair:ex(t)})}});
+    const r=await call('adminBook',{booking:{name:af.name.trim(),phone:af.phone,note:af.note,date:af.date,paid:af.paid,slip:af.paid?af.slip:'',slipData:af.paid?(af.slipData||null):null,tables:items.map(t=>isA(t.id)?{id:t.id,n:t.n}:{id:t.id,chair:ex(t)})}});
     setBusy(false);
     if(!r.ok)return say(r.error||'บันทึกไม่สำเร็จ');
-    setSel({});setAf({...af,name:'',phone:'',note:'',paid:false,slip:''});loadList();loadStatus();
+    setSel({});setAf({...af,name:'',phone:'',note:'',paid:false,slip:'',slipData:null});loadList();loadStatus();
     say('บันทึกการจองแล้ว'+(r.booking.code?' รหัส '+r.booking.code:' (ชำระภายหลัง)'));
   };
   const saveEdit=async()=>{
@@ -570,7 +592,7 @@ function App(){
     if(edit.name.trim().length<2)return say('กรุณากรอกชื่อผู้จอง');
     if(edit.paid&&(edit.slip||'').length!==4)return say('กรุณาระบุเวลาที่โอนตามสลิป');
     setBusy(true);
-    const r=await call('update',{booking:{uid:edit.uid,name:edit.name,phone:edit.phone,note:edit.note||'',date:edit.date,paid:edit.paid,slip:edit.paid?edit.slip:'',paidAmt:edit.paidAmt,tables:edit.tables}});
+    const r=await call('update',{booking:{uid:edit.uid,name:edit.name,phone:edit.phone,note:edit.note||'',date:edit.date,paid:edit.paid,slip:edit.paid?edit.slip:'',slipData:edit.paid?(edit.slipData||null):null,paidAmt:edit.paidAmt,tables:edit.tables}});
     setBusy(false);
     if(!r.ok)return say(r.error||'บันทึกไม่สำเร็จ');
     setEdit(null);loadList();say('บันทึกการแก้ไขแล้ว');
@@ -608,7 +630,7 @@ function App(){
         ${edit.paid&&fld('ชำระแล้ว (บาท)',edit.paidAmt??0,v=>setEdit({...edit,paidAmt:Math.max(0,+v||0)}),'','number')}
         <div className="flex justify-between"><span>ส่วนที่เสริมมา</span><b>฿${fmt(extra)}</b></div>
         <div className=${'flex justify-between text-lg font-extrabold '+(bal>0?'text-amber-300':'text-emerald-400')}><span>${bal>0?'คงเหลือที่ต้องโอน':bal<0?'ชำระเกิน':'ชำระครบแล้ว'}</span><span>${bal===0?'✓':'฿'+fmt(Math.abs(bal))}</span></div></div>`})()}
-      <div className="grid grid-cols-3 gap-2"><button className="btn col-span-2" onClick=${saveEdit}>บันทึกการแก้ไข</button><button className="rounded-xl border border-red-400/50 text-red-400 hover:bg-red-500/20" onClick=${()=>cancelB(edit)}>ยกเลิกจอง</button></div>
+      <div className="grid grid-cols-3 gap-2"><button className="btn col-span-2" onClick=${saveEdit}>บันทึกการแก้ไข</button>${canCancel?html`<button className="rounded-xl border border-red-400/50 text-red-400 hover:bg-red-500/20" onClick=${()=>cancelB(edit)}>ยกเลิกจอง</button>`:html`<span></span>`}</div>
     </div></div>`;
   const adminView=()=>{
     const sum=f=>bookings.filter(f).reduce((s,b)=>s+bTotal(b),0);
@@ -620,17 +642,17 @@ function App(){
     const rows=[...bookings].sort((a,b)=>bMin(a)-bMin(b)).filter(hit);
     const cards=html`<div className="lg:hidden space-y-3">${rows.map(b=>html`<div key=${b.uid} className="glass p-4 text-sm space-y-2">
       <div className="flex justify-between items-start gap-2"><div><div className="font-bold">${b.name}</div><div className="text-xs text-white/50">${b.phone} · ${dateTH(b.date)}</div></div><span className=${'px-2 py-0.5 rounded-full text-xs '+(b.paid?'bg-emerald-700':'bg-amber-700')}>${b.paid?'ชำระแล้ว':'ชำระภายหลัง'}</span></div>
-      <div className="space-y-1">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id} className="flex flex-wrap items-center gap-2"><b>${idOf(b)?idOf(b)+'-'+t.id:'โต๊ะ '+t.id}</b><span className="text-xs text-white/50">${isA(t.id)?t.n+' ท่าน':ex(t)?'+เก้าอี้ '+ex(t):''}</span>${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</div>
+      <div className="space-y-1">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id} className="flex flex-wrap items-center gap-2"><b>${idOf(b)?idOf(b)+'-'+t.id:'โต๊ะ '+t.id}</b><span className="text-xs text-white/50">${isA(t.id)?t.n+' ท่าน':ex(t)?'+เก้าอี้ '+ex(t):''}</span>${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?!canEdit?html`<span className="text-white/30 text-xs">ยังไม่รับ</span>`:html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</div>
       <div className="flex flex-wrap justify-between gap-2 text-xs text-white/70"><span>เบียร์ฟรี ${beers(b)} ขวด</span><span>ยอด ฿${fmt(bTotal(b))}</span>${owe(b)>0?html`<span className="text-amber-300">ค้างโอน ฿${fmt(owe(b))}</span>`:''}</div>
       ${b.note?html`<div className="text-xs text-white/50">หมายเหตุ: ${b.note}</div>`:''}
-      <div className="flex flex-wrap gap-2 pt-1">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}<button className="border border-white/30 rounded-lg px-3 py-1" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button><button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button></div></div>`)}
+      <div className="flex flex-wrap gap-2 pt-1">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}${b.slipUrl&&html`<button className="border border-white/30 rounded-lg px-3 py-1" onClick=${()=>viewSlip(b)}>ดูสลิป</button>`}${canEdit&&html`<button className="border border-white/30 rounded-lg px-3 py-1" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button>`}${canCancel&&html`<button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button>`}</div></div>`)}
       ${!rows.length&&html`<div className="glass p-6 text-center text-white/50">${bookings.length?'ไม่พบรายการที่ค้นหา':'ยังไม่มีการจอง'}</div>`}</div>`;
     const card=(l,v,ic,sub)=>html`<div className="glass p-5"><div className="flex items-center gap-2 text-white/60 text-sm">${I(ic)}${l}</div><div className="text-2xl font-extrabold mt-1 neon">${v}</div>${sub&&html`<div className="text-xs text-white/50 mt-1">${sub}</div>`}</div>`;
     return html`<div className="fade space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">แดชบอร์ดผู้ดูแลระบบ</h2><div className="text-sm text-white/70 flex items-center gap-3"><span>${auth?auth.phone+' · '+(auth.role==='owner'?'เจ้าของระบบ':'ผู้ดูแล'):''}</span><button className="border border-white/30 rounded-lg px-3 py-1 hover:bg-white/10" onClick=${logout}>ออกจากระบบ</button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">แดชบอร์ดผู้ดูแลระบบ</h2><div className="text-sm text-white/70 flex items-center gap-3"><span>${auth?auth.phone+' · '+({owner:'เจ้าของระบบ',staff:'Staff',admin:'ผู้ดูแล (ดูอย่างเดียว)'}[auth.role]||auth.role):''}</span><button className="border border-white/30 rounded-lg px-3 py-1 hover:bg-white/10" onClick=${logout}>ออกจากระบบ</button></div></div>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">${card('ยอดที่ชำระแล้ว','฿'+fmt(bookings.reduce((s,b)=>s+(b.paidAmt||0),0)),'Banknote')}${card('ค้างโอน','฿'+fmt(bookings.reduce((s,b)=>s+Math.max(0,owe(b)),0)),'Hourglass')}${card('จองแล้ว / ว่าง',n+' / '+free,'Armchair')}${card('จำนวนการจอง',bookings.length,'Ticket')}${card('รับโต๊ะแล้ว',rc+' / '+n,'CheckCircle2')}${card('เบียร์ฟรี (ชำระแล้ว / ภายหลัง)',beerPaid+' / '+(beerAll-beerPaid)+' ขวด','Beer','รวมทั้งหมด '+beerAll+' ขวด')}</div>
       <div className="glass p-1"><div className="h-3 rounded-full bg-fuchsia-500" style=${{width:(n/SELL*100)+'%',transition:'width .5s'}}></div></div>
-      ${scanBox()}
+      ${canEdit&&scanBox()}
       ${plan()}
       <input className="inp" placeholder="ค้นหารายการจอง: พิมพ์ - ตามด้วยเลขโต๊ะ เช่น -A3 หรือ -12 (หรือรหัส / ชื่อ / เบอร์โทร)" value=${q} onChange=${e=>setQ(e.target.value)}/>
       ${cards}
@@ -639,13 +661,13 @@ function App(){
         <tbody>${rows.map(b=>html`<tr key=${b.uid} className="border-t border-white/10 align-top">
           <td className="p-3 font-medium">${idOf(b)?[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${idOf(b)}-${t.id}</div>`):html`<span className="text-white/40">รอรหัส</span>`}</td>
           <td className="p-3">${b.name}<div className="text-xs text-white/50">${b.phone}</div></td>
-          <td className="p-3">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${t.id+(isA(t.id)?' ('+t.n+' ท่าน)':ex(t)?' +เก้าอี้ '+ex(t):'')} ${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5 hover:bg-emerald-500/20" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</td>
+          <td className="p-3">${[...b.tables].sort(byTable).map(t=>html`<div key=${t.id}>${t.id+(isA(t.id)?' ('+t.n+' ท่าน)':ex(t)?' +เก้าอี้ '+ex(t):'')} ${t.rcv?html`<span className="text-emerald-400 text-xs">✓ รับโต๊ะแล้ว</span>`:(idOf(b)?!canEdit?html`<span className="text-white/30 text-xs">ยังไม่รับ</span>`:html`<button className="text-xs border border-emerald-400/50 text-emerald-300 rounded-full px-2 py-0.5 hover:bg-emerald-500/20" onClick=${()=>checkIn(idOf(b)+'-'+t.id)}>รับโต๊ะ</button>`:html`<span className="text-white/30 text-xs">ยังไม่ชำระ</span>`)}</div>`)}</td>
           <td className="p-3">${beers(b)?html`<b className=${b.paid?'':'text-white/40'}>${beers(b)}</b>`:'-'}${beers(b)?' ขวด':''}</td>
           <td className="p-3">฿${fmt(bTotal(b))}</td>
           <td className="p-3"><span className=${'px-2 py-0.5 rounded-full text-xs '+(b.paid?'bg-emerald-700':'bg-amber-700')}>${b.paid?'ชำระแล้ว':'ชำระภายหลัง'}</span>${b.paid&&b.slip?html`<div className="text-xs text-white/50 mt-1">โอน ${b.slip.slice(0,2)}:${b.slip.slice(2)}</div>`:''}${owe(b)>0?html`<div className="text-xs text-amber-300 mt-1">ค้างโอน ฿${fmt(owe(b))}</div>`:''}</td>
           <td className="p-3 text-white/50">${dateTH(b.date)}</td>
           <td className="p-3 text-white/50">${b.note||'-'}</td>
-          <td className="p-3 whitespace-nowrap">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1 mr-2 hover:bg-fuchsia-500/20" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}<button className="border border-white/30 rounded-lg px-3 py-1 mr-2 hover:bg-white/10" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button><button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1 hover:bg-red-500/20" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button></td></tr>`)}
+          <td className="p-3 whitespace-nowrap">${idOf(b)&&html`<button className="border border-fuchsia-400/50 rounded-lg px-3 py-1 mr-2 hover:bg-fuchsia-500/20" onClick=${()=>{setTicket({...b,id:idOf(b)});setAdmin(false);setSel({});go('ticket')}}>ดูตั๋ว/QR</button>`}${b.slipUrl&&html`<button className="border border-white/30 rounded-lg px-3 py-1 mr-2 hover:bg-white/10" onClick=${()=>viewSlip(b)}>ดูสลิป</button>`}${canEdit&&html`<button className="border border-white/30 rounded-lg px-3 py-1 mr-2 hover:bg-white/10" onClick=${()=>setEdit(JSON.parse(JSON.stringify(b)))}>แก้ไข</button>`}${canCancel&&html`<button className="text-red-400 border border-red-400/40 rounded-lg px-3 py-1 hover:bg-red-500/20" onClick=${()=>cancelB(b)}>ยกเลิกการจอง</button>`}</td></tr>`)}
           ${!rows.length&&html`<tr><td colSpan="9" className="p-6 text-center text-white/50">${bookings.length?'ไม่พบรายการที่ค้นหา':'ยังไม่มีการจอง'}</td></tr>`}</tbody></table></div>
       ${dbBox()}
     </div>`;
@@ -659,6 +681,7 @@ function App(){
     ${lineModal()}
     ${zoomModal()}
     ${imgModal()}
+    ${slipModal()}
     ${toast&&html`<div className="fade fixed left-1/2 -translate-x-1/2 bottom-24 z-50 glass px-5 py-3 text-sm bg-black/80">${toast}</div>`}
   </div>`;
 }
