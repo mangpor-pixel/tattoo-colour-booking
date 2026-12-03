@@ -23,7 +23,7 @@ body{margin:0;font-family:'Prompt',system-ui,sans-serif;color:#f4f0ff;background
 .tbl:hover{transform:scale(1.25);background:var(--c);color:#000}
 .tbl.sel{background:var(--c);color:#000;box-shadow:0 0 14px var(--c),0 0 0 3px #fff;animation:pop .3s}
 .tbl.bk{border-color:#3f3f46;color:#8b8b95;background:#18181b;cursor:not-allowed;transform:none}
-.tbl.pend{border-color:#f59e0b;color:#f59e0b}
+.tbl.pend{border-color:#f59e0b;color:#f59e0b;border-style:dashed}
 .tbl.rcv{position:relative;border-radius:32%;border-color:var(--c);color:#0b0b12;background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 70%,#fff));box-shadow:0 0 0 2px #0b0b12,0 0 0 3.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
 .tbl.rcv::after{content:'\2713';position:absolute;right:-6px;top:-7px;width:15px;height:15px;border-radius:50%;background:#0b0b12;color:#fff;border:1.5px solid var(--c);font-size:9px;line-height:12px;text-align:center}
 @keyframes pop{50%{transform:scale(1.4)}}
@@ -45,13 +45,13 @@ const html=htm.bind(React.createElement);
 const LU=window.lucideReact||window.LucideReact||{};
 const I=(n,p)=>{const C=LU[n];return C?html`<${C} size=${16} ...${p||{}}/>`:null};
 const fmt=n=>n.toLocaleString('th-TH');
-const CHAIR=500;
-const ZN={purple:{name:'ม่วง',price:6000,c:'#c084fc'},blue:{name:'ฟ้า',price:5000,c:'#38bdf8'},red:{name:'แดง',price:4000,c:'#fb4d6d'},green:{name:'เขียว',price:3000,c:'#4ade80'},yellow:{name:'เหลือง',price:600,per:true,c:'#facc15'}};
+const CHAIR=600;
+const ZN={purple:{name:'ม่วง',price:5000,c:'#c084fc'},blue:{name:'ฟ้า',price:4000,c:'#38bdf8'},red:{name:'แดง',price:3500,c:'#fb4d6d'},green:{name:'เขียว',price:3000,c:'#4ade80'},orange:{name:'ส้ม',price:2500,c:'#ff8a5c'},yellow:{name:'เหลือง',price:600,per:true,c:'#facc15'}};
 const ZP=Object.entries(ZN).filter(([k,z])=>!z.res);
-const CL={p:'purple',b:'blue',r:'red',g:'green'};
+const CL={p:'purple',b:'blue',r:'red',g:'green',o:'orange'};
 // p=ม่วง b=ฟ้า r=แดง g=เขียว T=ต้นไม้ .=ช่องว่าง (ตามผังโต๊ะ)
-const LEFT=['rbpppp','rbpppp','rbbbbb','rbbbbb','rrrrrr','grrrrr','grrrrT','.ggggT','..gggg','...ggg','...ggg','...ggg','...ggg'];
-const RIGHT=['ppppbr..','ppppbr..','bbbbbrrg','bbbbbrrg','rrrrrTrg','rrrrrTrg','rrrrrggg','rrggggg.','rrggggg.','ggggggg.','ggggg...','gg......','gg......'];
+const LEFT=['rbpppp','rbpppp','rbbbbb','rbbbbb','rbbbbb','rrrrrr','rrrrrT','.ggggT','..gggg','...ggg','...ggg','...ooo','...ooo'];
+const RIGHT=['ppppbr..','ppppbr..','bbbbbrrg','bbbbbrrg','bbbbbTrg','rrrrrTrg','rrrrrggg','rrggggg.','rrggggg.','ggggggg.','ggggg...','oo......','oo......'];
 const T=[],GRID=[];
 let nA=1,nL=1,nR=71;
 const mk=(ch,side)=>{if(ch==='.')return null;if(ch==='T')return{tree:true};const t=side==='A'?{id:'A'+(nA++),zone:'yellow'}:{id:''+(side==='L'?nL++:nR++),zone:CL[ch]};T.push(t);return t};
@@ -73,7 +73,8 @@ const sortKey=id=>id[0]==='A'?-100+(+id.slice(1)):+id;
 const byTable=(a,b)=>sortKey(a.id)-sortKey(b.id);
 const bMin=b=>Math.min(...b.tables.map(t=>sortKey(t.id)));
 const owe=b=>bTotal(b)-(b.paidAmt||0);
-const beers=b=>b.tables.filter(t=>!isA(t.id)).length*3;
+const beerOf=id=>{const z=TM[id].zone;return z==='purple'?6:z==='yellow'?0:3};
+const beers=b=>b.tables.reduce((s,t)=>s+beerOf(t.id),0);
 const dateTH=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+(+s.slice(0,4)+543);
 const bTotal=b=>b.tables.reduce((s,t)=>s+price(t),0);
 const SEED=[];
@@ -302,17 +303,17 @@ function App(){
       <div className="mt-8 flex flex-wrap gap-3"><button className="btn text-lg flex items-center gap-2" onClick=${()=>go('plan')}>${I('Armchair',{size:20})}เลือกโต๊ะ</button><button className="rounded-2xl border border-white/30 px-5 py-3 hover:bg-white/10 transition flex items-center gap-2" onClick=${shareLink}>${I('Share2')}แชร์ลิงก์ให้เพื่อน</button>${ticket&&html`<button className="rounded-2xl border border-fuchsia-400/60 px-5 py-3 hover:bg-fuchsia-500/20 transition flex items-center gap-2" onClick=${()=>go('ticket')}>${I('Ticket')}ดูตั๋วของฉัน</button>`}</div>
     </section>
     <h2 className="text-2xl font-bold mt-10 mb-4">ราคาโต๊ะแต่ละโซน</h2>
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
       ${ZP.map(([k,z])=>html`<div key=${k} className="glass p-5 transition hover:-translate-y-1" style=${{borderColor:z.c+'88',boxShadow:'0 0 24px '+z.c+'22'}}>
         <div className="w-4 h-4 rounded-full mb-3" style=${{background:z.c,boxShadow:'0 0 12px '+z.c}}></div>
         <div className="font-bold" style=${{color:z.c}}>โซน${z.name}</div>
         <div className="text-3xl font-extrabold mt-1">฿${fmt(z.price)}</div>
-        <div className="text-xs text-white/50">${z.per?'ต่อคน · ไม่มีเครื่องดื่มแถม':'ต่อโต๊ะ'}</div>
+        <div className="text-xs text-white/50">${z.per?'ต่อคน · ไม่มีเครื่องดื่มแถม':'ต่อโต๊ะ · เบียร์ฟรี '+(k==='purple'?6:3)+' ขวด'}</div>
       </div>`)}
     </div>
     <div className="glass mt-4 p-5 grid md:grid-cols-3 gap-3 text-sm">
       <div className="flex gap-2 items-center">${I('Users',{color:'#e879f9'})}นั่งได้ 4 ท่านต่อโต๊ะ</div>
-      <div className="flex gap-2 items-center">${I('Wine',{color:'#e879f9'})}ฟรี Sing Reserve 3 ขวด ทุกโต๊ะ (ยกเว้นโซน A)</div>
+      <div className="flex gap-2 items-center">${I('Wine',{color:'#e879f9'})}ฟรี Sing Reserve 3 ขวดทุกโต๊ะ (โซนม่วง 6 ขวด · โซน A ไม่มีเบียร์แถม)</div>
       <div className="flex gap-2 items-center">${I('Plus',{color:'#e879f9'})}เสริมเก้าอี้ได้ 1 ท่านต่อโต๊ะ (+฿${CHAIR})</div>
       <div className="md:col-span-3 text-white/60 border-t border-white/10 pt-3 space-y-1"><div className="font-bold text-white">ข้อกำหนด</div><div>1. งดนำอาหารและเครื่องดื่มเข้าทุกชนิด</div><div>2. รับโต๊ะก่อน 20:00 น. หากไม่มารับภายในเวลาที่กำหนด ทางร้านถือว่าสละสิทธิ์การจอง และไม่สามารถขอคืนเงินได้ทุกกรณี</div><div>โซน A (เหลือง) ฿600 ต่อคน สูงสุด 5 ท่านต่อโต๊ะ ไม่มีเครื่องดื่มแถม</div><div>จองโต๊ะทาง LINE @nhabaanrayong</div></div>
     </div>
@@ -331,7 +332,7 @@ function App(){
   const it=info&&TM[info];
   const infoBox=html`<div className="glass px-4 py-3 text-sm min-h-[52px] flex items-center flex-wrap gap-x-5 gap-y-1">
     ${it?html`<span className="font-bold text-lg" style=${{color:ZN[it.zone].c}}>โต๊ะ ${it.id}</span>
-      <span>โซน${ZN[it.zone].name}</span><span>฿${fmt(ZN[it.zone].price)}${ZN[it.zone].per?'/คน':''}</span><span>${ZN[it.zone].per?'สูงสุด 5 ท่าน · ไม่มีเครื่องดื่มแถม':'สูงสุด 4 ท่าน (เสริมได้ +1)'}</span>
+      <span>โซน${ZN[it.zone].name}</span><span>฿${fmt(ZN[it.zone].price)}${ZN[it.zone].per?'/คน':''}</span><span>${ZN[it.zone].per?'สูงสุด 5 ท่าน · ไม่มีเครื่องดื่มแถม':'สูงสุด 4 ท่าน (เสริมได้ +1)'}</span>${!ZN[it.zone].per&&html`<span>เบียร์ฟรี ${beerOf(it.id)} ขวด</span>`}
       <span className=${'px-2 rounded-full '+(booked.has(it.id)?'bg-zinc-700':(it.id in sel)?'bg-fuchsia-600':'bg-emerald-700')}>${admin&&rcvSet.has(it.id)?'รับโต๊ะแล้ว':booked.has(it.id)?'จองแล้ว':(taken[it.id]==='held'&&!(it.id in sel))?'กำลังมีคนทำรายการ':(it.id in sel)?'กำลังเลือก':'ว่าง'}</span>`
       :html`<span className="text-white/50">ชี้หรือแตะที่โต๊ะเพื่อดูรายละเอียด</span>`}
   </div>`;
@@ -352,6 +353,7 @@ function App(){
       <div className="flex justify-between"><span>ค่าโต๊ะ ${ids.length} โต๊ะ</span><span>฿${fmt(sub)}</span></div>
       <div className="flex justify-between"><span>เก้าอี้เสริม</span><span>฿${fmt(chairs)}</span></div>
       <div className="flex justify-between"><span>จำนวนผู้เข้าร่วม</span><span>${people} ท่าน</span></div>
+      <div className="flex justify-between"><span>เบียร์ฟรี</span><span>${items.reduce((s,t)=>s+beerOf(t.id),0)} ขวด</span></div>
       <div className="flex justify-between text-xl font-extrabold pt-2"><span>ยอดสุทธิ</span><span className="neon">฿${fmt(net)}</span></div>
     </div>`}
     <button className="btn w-full mt-4" disabled=${!items.length} onClick=${startCheckout}>ไปหน้าชำระเงิน</button>
