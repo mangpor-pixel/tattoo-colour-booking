@@ -588,7 +588,7 @@ function App(){
     setBookings(l=>l.map(x=>x.uid===b.uid?{...x,verified:on,verifiedBy:on?me:''}:x));   // แสดงผลทันที
     setBusy(true);const r=await call('verify',{uid:b.uid,on});setBusy(false);
     if(!r.ok){setBookings(l=>l.map(x=>x.uid===b.uid?{...x,verified:!on}:x));return say(r.error||'บันทึกไม่สำเร็จ ตรวจว่า Deploy Code.js ฉบับล่าสุดแล้ว')}
-    say(on?'รับยอดแล้ว ✓':'ยกเลิกการรับยอดแล้ว');loadList();
+    say(on?'รับยอดแล้ว ✓':'ยกเลิกการรับยอดแล้ว');setTimeout(loadList,1200);
   };
   const verifyBtn=b=>!b.paid?null:html`<button className=${'mt-1 flex items-center gap-1.5 text-xs rounded-full border px-2 py-0.5 transition '+(b.verified?'border-green-400 bg-green-600/40 text-green-100 shadow-[0_0_12px_rgba(74,222,128,.6)]':'border-white/30 text-white/70 hover:bg-white/10')+(canEdit?'':' opacity-70')} title=${b.verified?('ตรวจโดย '+(b.verifiedBy||'')):'ยังไม่ตรวจยอดเข้าบัญชี'} onClick=${()=>canEdit&&toggleVerify(b)}><span className=${'inline-flex w-4 h-4 items-center justify-center rounded border '+(b.verified?'bg-emerald-500 border-emerald-300 text-black':'border-white/40')}>${b.verified?'✓':''}</span>${b.verified?html`<span className="relative inline-flex w-2.5 h-2.5"><span className="absolute inline-flex w-full h-full rounded-full bg-green-400 opacity-75 animate-ping"></span><span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-green-400" style=${{boxShadow:'0 0 8px 2px #4ade80'}}></span></span><b>รับยอดแล้ว</b>`:'ติ๊กรับยอด'}</button>`;
   const fld=(l,v,f,ph,type)=>html`<label className="block text-xs text-white/60">${l}<input type=${type||'text'} className="inp mt-1" placeholder=${ph||''} value=${v} onChange=${e=>f(e.target.value)}/></label>`;
