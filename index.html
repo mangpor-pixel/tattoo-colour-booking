@@ -377,7 +377,7 @@ function App(){
       ${infoBox}
       <div className="glass p-4 overflow-x-auto">
         <div style=${{minWidth:620,maxWidth:1000,margin:'0 auto'}} className="flex flex-col items-center w-full">
-          <div className="w-3/4 text-center py-4 rounded-b-[60px] font-extrabold tracking-widest neon border border-fuchsia-500/50" style=${{background:'linear-gradient(#a21caf55,transparent)'}}><div className="text-2xl">STAGE</div><div className="text-xs font-normal tracking-normal text-red-300">เวทีกว้าง 15 เมตร</div></div>
+          <div className="w-3/4 text-center py-4 rounded-b-[60px] font-extrabold tracking-widest neon border border-fuchsia-500/50" style=${{background:'linear-gradient(#a21caf55,transparent)'}}><div className="text-2xl">STAGE</div><div className="text-xs font-normal tracking-normal text-red-300">เวทีกว้าง 20 เมตร</div></div>
           <div style=${{display:'grid',width:'100%',gridTemplateColumns:'repeat(2,minmax(28px,1fr)) minmax(12px,.5fr) repeat(6,minmax(28px,1fr)) minmax(16px,.7fr) repeat(8,minmax(28px,1fr))',gap:'clamp(3px,.5vw,8px)',marginTop:24}}>${GRID.map((t,i)=>t?(t.tree?html`<div key=${'e'+i} className="flex items-center justify-center aspect-square text-[clamp(16px,2.4vw,28px)]">🌳</div>`:tb(t)):html`<div key=${'e'+i}></div>`)}</div>
           <div className="mt-6 w-full flex justify-between items-center text-xs"><span className="border border-white px-3 py-1 font-bold">ENTRANCE</span><span className="flex items-center gap-1">${I('MapPin')}จุดลงทะเบียน</span></div>
         </div>
