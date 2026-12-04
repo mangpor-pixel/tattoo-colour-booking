@@ -317,7 +317,7 @@ function App(){
     </div>
     <div className="glass mt-4 p-5 grid md:grid-cols-3 gap-3 text-sm">
       <div className="flex gap-2 items-center">${I('Users',{color:'#e879f9'})}นั่งได้ 4 ท่านต่อโต๊ะ</div>
-      <div className="flex gap-2 items-center">${I('Wine',{color:'#e879f9'})}ฟรี Sing Reserve 3 ขวดทุกโต๊ะ (โซนชมพูและโซนม่วง 6 ขวด · โซน A ไม่มีเบียร์แถม)</div>
+      <div className="flex gap-2 items-center">${I('Wine',{color:'#e879f9'})}ฟรีเบียร์ 3 ขวดทุกโต๊ะ (โซนชมพูและโซนม่วง 6 ขวด · โซน A ไม่มีเบียร์แถม)</div>
       <div className="flex gap-2 items-center">${I('Plus',{color:'#e879f9'})}เสริมเก้าอี้ได้ 1 ท่านต่อโต๊ะ (+฿${CHAIR})</div>
       <div className="md:col-span-3 text-white/60 border-t border-white/10 pt-3 space-y-1"><div className="font-bold text-white">ข้อกำหนด</div><div>1. งดนำอาหารและเครื่องดื่มเข้าทุกชนิด</div><div>2. รับโต๊ะก่อน 20:00 น. หากไม่มารับภายในเวลาที่กำหนด ทางร้านถือว่าสละสิทธิ์การจอง และไม่สามารถขอคืนเงินได้ทุกกรณี</div><div>โซน A (เหลือง) ฿600 ต่อคน สูงสุด 5 ท่านต่อโต๊ะ ไม่มีเครื่องดื่มแถม</div><div>จองโต๊ะทาง LINE @nhabaanrayong</div></div>
     </div>
@@ -562,22 +562,22 @@ function App(){
     ${scan&&html`<div className=${'text-sm rounded-xl px-4 py-2 '+(scan.ok?'bg-emerald-900/60 text-emerald-300':'bg-red-900/60 text-red-300')}>${scan.msg}</div>`}
   </div>`;
   const viewNote=()=>html`<aside className="glass p-5 lg:sticky self-start space-y-2" style=${{top:'calc(env(safe-area-inset-top,0px) + 72px)'}}><h3 className="font-bold text-lg flex items-center gap-2">${I('Eye')}ดูอย่างเดียว</h3><p className="text-sm text-white/70">บัญชีนี้ดูข้อมูลได้อย่างเดียว ไม่สามารถจอง แก้ไข รับโต๊ะ หรือรับชำระเงินได้</p></aside>`;
-  const viewSlip=async b=>{setBusy(true);const r=await call('slip',{uid:b.uid});setBusy(false);if(!r.ok)return say(r.error||'เปิดสลิปไม่ได้');setSlipView(r.data)};
-  const slipModal=()=>!slipView?null:html`<div className="fixed inset-0 z-40 bg-black/85 overflow-y-auto p-4" onClick=${()=>setSlipView(null)}><img src=${slipView} alt="สลิป" className="mx-auto max-w-full md:max-w-lg rounded-xl"/><div className="text-center text-sm text-white/60 mt-3">แตะที่ใดก็ได้เพื่อปิด</div></div>`;
+  const viewSlip=async b=>{setBusy(true);const r=await call('slip',{uid:b.uid});setBusy(false);if(!r.ok)return say(r.error||'เปิดสลิปไม่ได้');setSlipView(r.list||[r.data])};
+  const slipModal=()=>!slipView?null:html`<div className="fixed inset-0 z-40 bg-black/85 overflow-y-auto p-4" onClick=${()=>setSlipView(null)}>${slipView.map((u,i)=>html`<img key=${i} src=${u} alt=${"สลิป "+(i+1)} className="mx-auto max-w-full md:max-w-lg rounded-xl mb-3"/>`)}<div className="text-center text-sm text-white/60 mt-3">แตะที่ใดก็ได้เพื่อปิด</div></div>`;
   const pickSlip=(o,set)=>e=>{
     const f=e.target.files[0];e.target.value='';if(!f)return;
     if(!f.type.startsWith('image/'))return say('กรุณาเลือกไฟล์รูปภาพ');
     const r=new FileReader();
-    r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);set({...o,slipData:c.toDataURL('image/jpeg',0.82)})};im.onerror=()=>say('อ่านไฟล์รูปไม่ได้');im.src=r.result};
+    r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);set({...o,slipDatas:[...(o.slipDatas||[]),c.toDataURL('image/jpeg',0.82)]})};im.onerror=()=>say('อ่านไฟล์รูปไม่ได้');im.src=r.result};
     r.readAsDataURL(f);
   };
   const slipAttach=(o,set)=>html`<div className="rounded-xl bg-black/30 p-3 space-y-2">
-    <div className="text-xs text-white/60">สลิปการโอน (ถ่ายรูปหรือแนบไฟล์)</div>
+    <div className="text-xs text-white/60">สลิปการโอน / สลิปเสริมหน้างาน (ถ่ายรูปหรือแนบไฟล์ ได้ไม่จำกัดรูป)</div>
     <div className="grid grid-cols-2 gap-2">
-      <label className="btn text-center text-sm cursor-pointer">ถ่ายรูปสลิป<input type="file" accept="image/*" capture="environment" className="hidden" onChange=${pickSlip(o,set)}/></label>
+      <label className="btn text-center text-sm cursor-pointer">ถ่ายรูปสลิป (เพิ่มได้อีก)<input type="file" accept="image/*" capture="environment" className="hidden" onChange=${pickSlip(o,set)}/></label>
       <label className="rounded-xl border border-white/30 text-center text-sm py-3 cursor-pointer hover:bg-white/10">แนบไฟล์สลิป<input type="file" accept="image/*" className="hidden" onChange=${pickSlip(o,set)}/></label>
     </div>
-    ${o.slipData?html`<div className="relative"><img src=${o.slipData} alt="สลิป" className="max-h-48 mx-auto rounded-lg"/><button className="absolute top-1 right-1 bg-black/70 rounded-full px-2 text-xs" onClick=${()=>set({...o,slipData:null})}>ลบ</button></div>`:(o.slipUrl?html`<div className="text-xs text-emerald-300">มีสลิปที่บันทึกไว้แล้ว (กด ดูสลิป ในรายการ) ถ่ายหรือแนบใหม่เพื่อแทนที่</div>`:html`<div className="text-xs text-white/40">ยังไม่ได้แนบสลิป (ไม่บังคับ)</div>`)}
+    ${(o.slipDatas||[]).length?html`<div className="grid grid-cols-2 gap-2">${o.slipDatas.map((u,k)=>html`<div key=${k} className="relative"><img src=${u} alt=${'สลิป '+(k+1)} className="max-h-40 mx-auto rounded-lg"/><button className="absolute top-1 right-1 bg-black/70 rounded-full px-2 text-xs" onClick=${()=>set({...o,slipDatas:o.slipDatas.filter((_,n)=>n!==k)})}>ลบ</button></div>`)}</div><div className="text-xs text-emerald-300">แนบเพิ่มแล้ว ${o.slipDatas.length} รูป (ถ่ายหรือแนบเพิ่มได้ไม่จำกัด)</div>`:(o.slipUrl?html`<div className="text-xs text-emerald-300">มีสลิปที่บันทึกไว้แล้ว (กด ดูสลิป ในรายการ) ถ่ายหรือแนบเพิ่มได้ไม่จำกัดรูป</div>`:html`<div className="text-xs text-white/40">ยังไม่ได้แนบสลิป (ไม่บังคับ) · แนบได้ไม่จำกัดรูป</div>`)}
   </div>`;
   const beerCtl=(cur,def,fn)=>html`<div className="w-full flex items-center gap-2 text-xs mt-2"><span className="text-white/60">เบียร์ฟรี</span><button className="w-6 h-6 rounded-full border border-white/30" onClick=${()=>fn(-1)}>−</button><b>${cur}</b><button className="w-6 h-6 rounded-full border border-white/30" onClick=${()=>fn(1)}>+</button><span className="text-white/40">ขวด (ปกติ ${def})</span></div>`;
   const setBeer=(id,d)=>setBsel(b=>({...b,[id]:Math.max(0,Math.min(60,(id in b?b[id]:beerOf(id))+d))}));
@@ -601,10 +601,10 @@ function App(){
     if(af.name.trim().length<2)return say('กรุณากรอกชื่อผู้จอง');
     if(af.paid&&(af.slip||'').length!==4)return say('กรุณาระบุเวลาที่โอนตามสลิป');
     setBusy(true);
-    const r=await call('adminBook',{booking:{name:af.name.trim(),phone:af.phone,note:af.note,date:af.date,paid:af.paid,slip:af.paid?af.slip:'',slipData:af.paid?(af.slipData||null):null,tables:items.map(t=>({...(isA(t.id)?{id:t.id,n:t.n}:{id:t.id,chair:ex(t)}),...(t.beer!=null?{beer:t.beer}:{})}))}});
+    const r=await call('adminBook',{booking:{name:af.name.trim(),phone:af.phone,note:af.note,date:af.date,paid:af.paid,slip:af.paid?af.slip:'',slipDatas:af.paid?(af.slipDatas||[]):[],tables:items.map(t=>({...(isA(t.id)?{id:t.id,n:t.n}:{id:t.id,chair:ex(t)}),...(t.beer!=null?{beer:t.beer}:{})}))}});
     setBusy(false);
     if(!r.ok)return say(r.error||'บันทึกไม่สำเร็จ');
-    setSel({});setAf({...af,name:'',phone:'',note:'',paid:false,slip:'',slipData:null});loadList();loadStatus();
+    setSel({});setAf({...af,name:'',phone:'',note:'',paid:false,slip:'',slipDatas:[]});loadList();loadStatus();
     say('บันทึกการจองแล้ว'+(r.booking.code?' รหัส '+r.booking.code:' (ชำระภายหลัง)'));
   };
   const saveEdit=async()=>{
@@ -612,7 +612,7 @@ function App(){
     if(edit.name.trim().length<2)return say('กรุณากรอกชื่อผู้จอง');
     if(edit.paid&&(edit.slip||'').length!==4)return say('กรุณาระบุเวลาที่โอนตามสลิป');
     setBusy(true);
-    const r=await call('update',{booking:{uid:edit.uid,name:edit.name,phone:edit.phone,note:edit.note||'',date:edit.date,paid:edit.paid,slip:edit.paid?edit.slip:'',slipData:edit.paid?(edit.slipData||null):null,paidAmt:edit.paidAmt,tables:edit.tables}});
+    const r=await call('update',{booking:{uid:edit.uid,name:edit.name,phone:edit.phone,note:edit.note||'',date:edit.date,paid:edit.paid,slip:edit.paid?edit.slip:'',slipDatas:edit.paid?(edit.slipDatas||[]):[],paidAmt:edit.paidAmt,tables:edit.tables}});
     setBusy(false);
     if(!r.ok)return say(r.error||'บันทึกไม่สำเร็จ');
     setEdit(null);loadList();say('บันทึกการแก้ไขแล้ว');
