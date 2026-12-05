@@ -14,24 +14,28 @@
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;-webkit-tap-highlight-color:transparent;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none}
+button:active:not(:disabled){transform:scale(.96);opacity:.85}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;font-family:'Prompt',system-ui,sans-serif;color:#f4f0ff;background:#07040f;background-image:radial-gradient(900px 500px at 15% -10%,#3b0b6b66,transparent),radial-gradient(800px 500px at 100% 10%,#06456b55,transparent)}
 .neon{text-shadow:0 0 8px #d946ef,0 0 24px #a21caf}
 .glass{background:#ffffff0a;border:1px solid #ffffff1a;border-radius:18px;backdrop-filter:blur(8px)}
-.tbl{width:100%;aspect-ratio:1/1;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:clamp(9px,1.25vw,13px);font-weight:700;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);transition:transform .2s,background .2s,box-shadow .2s;cursor:pointer}
-.tbl:hover{transform:scale(1.25);background:var(--c);color:#000}
-.tbl.sel{background:var(--c);color:#000;box-shadow:0 0 14px var(--c),0 0 0 3px #fff;animation:pop .3s}
+.tbl{width:100%;aspect-ratio:1/1;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:clamp(9px,1.25vw,13px);font-weight:700;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);transition:transform .08s,background .08s,box-shadow .08s;cursor:pointer}
+@media(hover:hover){.tbl:hover{transform:scale(1.25);background:var(--c);color:#000}}
+.tbl.sel{background:var(--c);color:#000;box-shadow:0 0 14px var(--c),0 0 0 3px #fff;animation:pop .15s}
 .tbl.bk{border-color:#3f3f46;color:#8b8b95;background:#18181b;cursor:not-allowed;transform:none}
 .tbl.pend{border-color:#f59e0b;color:#f59e0b;border-style:dashed}
 .tbl.rcv{position:relative;border-radius:32%;border-color:var(--c);color:#0b0b12;background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 70%,#fff));box-shadow:0 0 0 2px #0b0b12,0 0 0 3.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
 .tbl.rcv::after{content:'\2713';position:absolute;right:-6px;top:-7px;width:15px;height:15px;border-radius:50%;background:#0b0b12;color:#fff;border:1.5px solid var(--c);font-size:9px;line-height:12px;text-align:center}
 @keyframes pop{50%{transform:scale(1.4)}}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.fade{animation:fade .35s ease both}
+.fade{animation:fade .15s ease both}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.btn{background:linear-gradient(90deg,#c026d3,#7c3aed);border-radius:14px;font-weight:700;padding:.75rem 1.25rem;transition:filter .2s,transform .2s;box-shadow:0 0 20px #a21caf66}
-.btn:hover:not(:disabled){filter:brightness(1.15);transform:translateY(-1px)}
+.btn{background:linear-gradient(90deg,#c026d3,#7c3aed);border-radius:14px;font-weight:700;padding:.75rem 1.25rem;transition:filter .08s,transform .08s;box-shadow:0 0 20px #a21caf66}
+.btn:active:not(:disabled){transform:scale(.97)}
+@media(hover:hover){.btn:hover:not(:disabled){filter:brightness(1.15);transform:translateY(-1px)}}
 .btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .inp{width:100%;background:#0000004d;border:1px solid #ffffff22;border-radius:12px;padding:.7rem .9rem;outline:none}
 .inp:focus{border-color:#d946ef}
@@ -219,7 +223,8 @@ function App(){
     }catch(e){return {ok:false,error:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่'}}
   };
   const loadStatus=async()=>{try{const r=await api('status');if(r.ok){setTaken(r.taken||{});setOnline(true)}else setOnline(false)}catch(e){setOnline(false)}};
-  const loadList=async()=>{if(!auth)return;const r=await call('list');if(r.ok)setBookings(r.bookings)};
+  const pendRef=useRef(0);
+  const loadList=async()=>{if(!auth)return;const r=await call('list');if(r.ok&&!pendRef.current)setBookings(r.bookings)};
   useEffect(()=>{loadStatus();const t=setInterval(loadStatus,10000);return()=>clearInterval(t)},[]);
   useEffect(()=>{if(!(admin&&auth))return;loadList();const t=setInterval(loadList,15000);return()=>clearInterval(t)},[admin,auth]);
   const [af,setAf]=useState({name:'',phone:'',note:'',date:today(),paid:false,slip:''});
@@ -525,9 +530,16 @@ function App(){
   const checkIn=async raw=>{
     const code=raw.trim();
     if(!code)return;
-    const r=await call('checkin',{code});
-    if(r.ok){setScan({ok:true,msg:'รับโต๊ะแล้ว: '+r.received.join(', ')+' · '+r.name});loadList()}
-    else setScan({ok:false,msg:r.error||'ไม่พบรหัส'});
+    const me=(auth&&(auth.nick||auth.phone))||'',c=code.toUpperCase().replace(/\s/g,'');
+    let bk,tid;
+    if(c[0]==='-'){tid=c.slice(1);bk=bookings.find(x=>idOf(x)&&x.tables.some(t=>t.id.toUpperCase()===tid))}
+    else{const m=c.match(/^([^-|]+)[-|]?(.*)$/);tid=m?m[2]:'';bk=bookings.find(x=>(idOf(x)||'').toUpperCase()===(m&&m[1]))}
+    const hit=bk?bk.tables.filter(t=>(!tid||t.id.toUpperCase()===tid)&&!t.rcv).map(t=>t.id):[];
+    const mark=on=>setBookings(l=>l.map(x=>bk&&x.uid===bk.uid?{...x,tables:x.tables.map(y=>hit.includes(y.id)?{...y,rcv:on,rcvBy:on?me:''}:y)}:x));
+    if(hit.length){mark(true);setScan({ok:true,msg:'รับโต๊ะแล้ว: '+hit.join(', ')+' · '+bk.name})}   // แสดงผลทันที
+    pendRef.current++;const r=await call('checkin',{code});pendRef.current--;
+    if(r.ok){setScan({ok:true,msg:'รับโต๊ะแล้ว: '+r.received.join(', ')+' · '+r.name});if(!hit.length)loadList()}
+    else{if(hit.length)mark(false);setScan({ok:false,msg:r.error||'ไม่พบรหัส'})}
   };
   checkInRef.current=checkIn;
   useEffect(()=>()=>stopCam(),[]);
@@ -588,23 +600,20 @@ function App(){
     return ['เรียนคุณ '+b.name,'','ทางร้าน หน้าบ้าน ระยอง ตรวจสอบยอดโอนของการจองแล้ว ยังไม่พบยอดเข้าบัญชี','','รหัสการจอง: '+(idOf(b)||'-'),'โต๊ะ: '+tb,'ยอดที่แจ้งโอน: ฿'+fmt(b.paidAmt||0),'เวลาโอนตามสลิป: '+tm,'','รบกวนตรวจสอบการโอนและส่งสลิปที่ถูกต้องให้ทางร้านอีกครั้งทาง LINE @nhabaanrayong','','บัญชีรับโอน: ธนาคารกสิกรไทย 185-8-83778-9','ชื่อบัญชี: พิชามญชุ์ เจริญผล','','ขออภัยในความไม่สะดวก ขอบคุณค่ะ'].join('\n')};
   const setPay=async(b,mode)=>{
     if(!canEdit)return say('บัญชีนี้ดูอย่างเดียว ทำรายการไม่ได้ (ต้องเป็น staff หรือ owner)');
-    if(busy)return;
     const me=(auth&&(auth.nick||auth.phone))||'',old={verified:b.verified,verifiedBy:b.verifiedBy,rejected:b.rejected,rejectedBy:b.rejectedBy};
     setBookings(l=>l.map(x=>x.uid===b.uid?{...x,verified:mode==='ok',verifiedBy:mode==='ok'?me:'',rejected:mode==='reject',rejectedBy:mode==='reject'?me:''}:x));   // แสดงผลทันที
-    setBusy(true);const r=await call('verify',{uid:b.uid,mode});setBusy(false);
+    pendRef.current++;const r=await call('verify',{uid:b.uid,mode});pendRef.current--;
     if(!r.ok){setBookings(l=>l.map(x=>x.uid===b.uid?{...x,...old}:x));return say(r.error||'บันทึกไม่สำเร็จ ตรวจว่า Deploy Code.js ฉบับล่าสุดแล้ว')}
     say(mode==='ok'?'รับยอดแล้ว ✓':mode==='reject'?'ตีกลับแล้ว':'ล้างสถานะแล้ว');
     if(mode==='reject')setMsgTxt(rejectMsg(b));
-    setTimeout(loadList,1200);
   };
   const setBeerRcv=async(b,t,on)=>{
     if(!canEdit)return say('บัญชีนี้ดูอย่างเดียว ทำรายการไม่ได้ (ต้องเป็น staff หรือ owner)');
-    if(busy)return;
     const me=(auth&&(auth.nick||auth.phone))||'',upd=(v,by)=>setBookings(l=>l.map(x=>x.uid===b.uid?{...x,tables:x.tables.map(y=>y.id===t.id?{...y,beerRcv:v,beerBy:by}:y)}:x));
     upd(on,on?me:'');
-    setBusy(true);const r=await call('beer',{uid:b.uid,table:t.id,on});setBusy(false);
+    pendRef.current++;const r=await call('beer',{uid:b.uid,table:t.id,on});pendRef.current--;
     if(!r.ok){upd(!on,t.beerBy||'');return say(r.error||'บันทึกไม่สำเร็จ ตรวจว่า Deploy Code.js ฉบับล่าสุดแล้ว')}
-    say(on?'โต๊ะ '+t.id+' รับเบียร์แล้ว ✓':'ยกเลิกการรับเบียร์โต๊ะ '+t.id);setTimeout(loadList,1200);
+    say(on?'โต๊ะ '+t.id+' รับเบียร์แล้ว ✓':'ยกเลิกการรับเบียร์โต๊ะ '+t.id);
   };
   const beerTbl=(b,t)=>beerT(t)<=0?null:html`<span className="inline-flex items-center gap-1.5"><button className=${'flex items-center gap-1 text-xs rounded-full border px-2 py-0.5 transition '+(t.beerRcv?'border-amber-400 bg-amber-600/30 text-amber-100':'border-white/30 text-white/70 hover:bg-white/10')+(canEdit?'':' opacity-70')} title=${t.beerRcv?'กดเพื่อยกเลิก':'ติ๊กเมื่อลูกค้ารับเบียร์แล้ว (ติ๊กได้ก่อนรับโต๊ะ)'} onClick=${()=>setBeerRcv(b,t,!t.beerRcv)}><span className=${'inline-flex w-3.5 h-3.5 items-center justify-center rounded border text-[10px] leading-none '+(t.beerRcv?'bg-amber-400 border-amber-200 text-black':'border-white/40')}>${t.beerRcv?'✓':''}</span>${t.beerRcv?html`<b>รับเบียร์แล้ว</b>`:'ติ๊กรับเบียร์'} ${beerT(t)} ขวด</button>${t.beerRcv&&t.beerBy?html`<span className="text-xs text-amber-200">โดย ${t.beerBy}</span>`:null}</span>`;
   const msgModal=()=>msgTxt==null?null:html`<div className="fixed inset-0 z-40 bg-black/80 overflow-y-auto p-4 flex items-start md:items-center justify-center" onClick=${()=>setMsgTxt(null)}><div className="glass p-5 w-full max-w-lg space-y-3" onClick=${e=>e.stopPropagation()}><h3 className="font-bold text-lg">ข้อความแจ้งลูกค้า (ตีกลับ)</h3><textarea className="inp w-full h-72 text-sm" value=${msgTxt} onChange=${e=>setMsgTxt(e.target.value)}></textarea><div className="grid grid-cols-2 gap-2"><button className="btn" onClick=${()=>copyText(msgTxt)}>คัดลอกข้อความ</button><button className="rounded-xl border border-white/30 py-3 hover:bg-white/10" onClick=${()=>setMsgTxt(null)}>ปิด</button></div><div className="text-xs text-white/50">แก้ข้อความได้ก่อนคัดลอก แล้วนำไปวางส่งให้ลูกค้าทาง LINE หรือ SMS</div></div></div>`;
