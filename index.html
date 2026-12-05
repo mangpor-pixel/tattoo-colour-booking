@@ -129,7 +129,7 @@ function xlsxBooking(b){
 }
 function xlsxAll(list){
   const rows=[['รหัสการจอง','ผู้จอง','เบอร์โทร','โต๊ะ','จำนวนคน','เบียร์ฟรี (ขวด)','ยอดรวม (บาท)','ชำระแล้ว (บาท)','ค้างโอน (บาท)','สถานะ','เวลาโอน','วันที่จอง','รับโต๊ะแล้ว','หมายเหตุ','ตรวจยอดเข้า']];
-  [...list].sort((a,b)=>bMin(a)-bMin(b)).forEach(b=>rows.push([idOf(b)||'รอรหัส',b.name,b.phone,[...b.tables].sort(byTable).map(t=>t.id).join(', '),b.tables.reduce((s,t)=>s+headcount(t),0),beers(b),bTotal(b),b.paidAmt||0,owe(b),b.paid?'ชำระแล้ว':'ชำระภายหลัง',b.slip?b.slip.slice(0,2)+':'+b.slip.slice(2):'-',dateTH(b.date),b.tables.filter(t=>t.rcv).map(t=>t.id).join(', ')||'-',b.note||'-',b.verified?'ตรวจแล้ว':'ยังไม่ตรวจ']));
+  [...list].sort((a,b)=>bMin(a)-bMin(b)).forEach(b=>rows.push([idOf(b)||'รอรหัส',b.name,b.phone,[...b.tables].sort(byTable).map(t=>t.id).join(', '),b.tables.reduce((s,t)=>s+headcount(t),0),beers(b),bTotal(b),b.paidAmt||0,owe(b),b.paid?'ชำระแล้ว':'ชำระภายหลัง',b.slip?b.slip.slice(0,2)+':'+b.slip.slice(2):'-',dateTH(b.date),b.tables.filter(t=>t.rcv).map(t=>t.id).join(', ')||'-',b.note||'-',b.verified?'ตรวจแล้ว':b.rejected?'ตีกลับ':'ยังไม่ตรวจ']));
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map(()=>({wch:18}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'รายการจอง');
   return XLSX.write(wb,{bookType:'xlsx',type:'array'});
@@ -581,16 +581,36 @@ function App(){
   </div>`;
   const beerCtl=(cur,def,fn)=>html`<div className="w-full flex items-center gap-2 text-xs mt-2"><span className="text-white/60">เบียร์ฟรี</span><button className="w-6 h-6 rounded-full border border-white/30" onClick=${()=>fn(-1)}>−</button><b>${cur}</b><button className="w-6 h-6 rounded-full border border-white/30" onClick=${()=>fn(1)}>+</button><span className="text-white/40">ขวด (ปกติ ${def})</span></div>`;
   const setBeer=(id,d)=>setBsel(b=>({...b,[id]:Math.max(0,Math.min(60,(id in b?b[id]:beerOf(id))+d))}));
-  const toggleVerify=async b=>{
-    if(!canEdit)return say('บัญชีนี้ดูอย่างเดียว ติ๊กรับยอดไม่ได้ (ต้องเป็น staff หรือ owner)');
+  const [msgTxt,setMsgTxt]=useState(null);
+  const copyText=async t=>{try{await navigator.clipboard.writeText(t);say('คัดลอกข้อความแล้ว ✓');return}catch(e){}try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');document.body.removeChild(a);say('คัดลอกข้อความแล้ว ✓')}catch(e){say('คัดลอกไม่ได้ กดค้างที่ข้อความเพื่อคัดลอกเอง')}};
+  const rejectMsg=b=>{const tb=[...b.tables].sort(byTable).map(t=>t.id).join(', '),tm=b.slip&&b.slip.length===4?b.slip.slice(0,2)+':'+b.slip.slice(2)+' น.':'-';
+    return ['เรียนคุณ '+b.name,'','ทางร้าน Nhabaan Rayong Music ตรวจสอบยอดโอนของการจองแล้ว ยังไม่พบยอดเข้าบัญชี','','รหัสการจอง: '+(idOf(b)||'-'),'โต๊ะ: '+tb,'ยอดที่แจ้งโอน: ฿'+fmt(b.paidAmt||0),'เวลาโอนตามสลิป: '+tm,'','รบกวนตรวจสอบการโอนและส่งสลิปที่ถูกต้องให้ทางร้านอีกครั้งทาง LINE @nhabaanrayong','','บัญชีรับโอน: ธนาคารกสิกรไทย 185-8-83778-9','ชื่อบัญชี: พิชามญชุ์ เจริญผล','','ขออภัยในความไม่สะดวก ขอบคุณค่ะ'].join('\n')};
+  const setPay=async(b,mode)=>{
+    if(!canEdit)return say('บัญชีนี้ดูอย่างเดียว ทำรายการไม่ได้ (ต้องเป็น staff หรือ owner)');
     if(busy)return;
-    const on=!b.verified,me=(auth&&auth.phone)||'';
-    setBookings(l=>l.map(x=>x.uid===b.uid?{...x,verified:on,verifiedBy:on?me:''}:x));   // แสดงผลทันที
-    setBusy(true);const r=await call('verify',{uid:b.uid,on});setBusy(false);
-    if(!r.ok){setBookings(l=>l.map(x=>x.uid===b.uid?{...x,verified:!on}:x));return say(r.error||'บันทึกไม่สำเร็จ ตรวจว่า Deploy Code.js ฉบับล่าสุดแล้ว')}
-    say(on?'รับยอดแล้ว ✓':'ยกเลิกการรับยอดแล้ว');setTimeout(loadList,1200);
+    const me=(auth&&auth.phone)||'',old={verified:b.verified,verifiedBy:b.verifiedBy,rejected:b.rejected,rejectedBy:b.rejectedBy};
+    setBookings(l=>l.map(x=>x.uid===b.uid?{...x,verified:mode==='ok',verifiedBy:mode==='ok'?me:'',rejected:mode==='reject',rejectedBy:mode==='reject'?me:''}:x));   // แสดงผลทันที
+    setBusy(true);const r=await call('verify',{uid:b.uid,mode});setBusy(false);
+    if(!r.ok){setBookings(l=>l.map(x=>x.uid===b.uid?{...x,...old}:x));return say(r.error||'บันทึกไม่สำเร็จ ตรวจว่า Deploy Code.js ฉบับล่าสุดแล้ว')}
+    say(mode==='ok'?'รับยอดแล้ว ✓':mode==='reject'?'ตีกลับแล้ว':'ล้างสถานะแล้ว');
+    if(mode==='reject')setMsgTxt(rejectMsg(b));
+    setTimeout(loadList,1200);
   };
-  const verifyBtn=b=>!b.paid?null:html`<button className=${'mt-1 flex items-center gap-1.5 text-xs rounded-full border px-2 py-0.5 transition '+(b.verified?'border-green-400 bg-green-600/40 text-green-100 shadow-[0_0_12px_rgba(74,222,128,.6)]':'border-white/30 text-white/70 hover:bg-white/10')+(canEdit?'':' opacity-70')} title=${b.verified?('ตรวจโดย '+(b.verifiedBy||'')):'ยังไม่ตรวจยอดเข้าบัญชี'} onClick=${()=>canEdit&&toggleVerify(b)}><span className=${'inline-flex w-4 h-4 items-center justify-center rounded border '+(b.verified?'bg-emerald-500 border-emerald-300 text-black':'border-white/40')}>${b.verified?'✓':''}</span>${b.verified?html`<span className="relative inline-flex w-2.5 h-2.5"><span className="absolute inline-flex w-full h-full rounded-full bg-green-400 opacity-75 animate-ping"></span><span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-green-400" style=${{boxShadow:'0 0 8px 2px #4ade80'}}></span></span><b>รับยอดแล้ว</b>`:'ติ๊กรับยอด'}</button>`;
+  const msgModal=()=>msgTxt==null?null:html`<div className="fixed inset-0 z-40 bg-black/80 overflow-y-auto p-4 flex items-start md:items-center justify-center" onClick=${()=>setMsgTxt(null)}><div className="glass p-5 w-full max-w-lg space-y-3" onClick=${e=>e.stopPropagation()}><h3 className="font-bold text-lg">ข้อความแจ้งลูกค้า (ตีกลับ)</h3><textarea className="inp w-full h-72 text-sm" value=${msgTxt} onChange=${e=>setMsgTxt(e.target.value)}></textarea><div className="grid grid-cols-2 gap-2"><button className="btn" onClick=${()=>copyText(msgTxt)}>คัดลอกข้อความ</button><button className="rounded-xl border border-white/30 py-3 hover:bg-white/10" onClick=${()=>setMsgTxt(null)}>ปิด</button></div><div className="text-xs text-white/50">แก้ข้อความได้ก่อนคัดลอก แล้วนำไปวางส่งให้ลูกค้าทาง LINE หรือ SMS</div></div></div>`;
+  const verifyBtn=b=>{
+    if(!b.paid)return null;
+    const st=b.verified?'ok':b.rejected?'rj':'no';
+    const cls=st==='ok'?'border-green-400 bg-green-600/40 text-green-100':st==='rj'?'border-red-400 bg-red-600/30 text-red-100':'border-amber-300/60 text-amber-100 hover:bg-white/10';
+    const box=st==='ok'?html`<span className="inline-flex w-4 h-4 items-center justify-center rounded border bg-emerald-500 border-emerald-300 text-black">✓</span>`
+      :st==='rj'?html`<span className="inline-flex w-4 h-4 items-center justify-center rounded border border-red-300 bg-black/30 text-red-400 font-black leading-none text-sm">✕</span>`
+      :html`<span className="inline-flex w-4 h-4 rounded border border-white/40"></span>`;
+    const dot=st==='no'?html`<span className="relative inline-flex w-2.5 h-2.5"><span className="absolute inline-flex w-full h-full rounded-full bg-yellow-300 opacity-75 animate-ping"></span><span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-yellow-300"></span></span>`:null;
+    return html`<div className="mt-1 flex flex-wrap items-center gap-1.5">
+      <button className=${'flex items-center gap-1.5 text-xs rounded-full border px-2 py-0.5 transition '+cls+(canEdit?'':' opacity-70')} title=${st==='ok'?('ตรวจโดย '+(b.verifiedBy||'')+' · กดเพื่อยกเลิก'):st==='rj'?('ตีกลับโดย '+(b.rejectedBy||'')+' · กดเพื่อล้างสถานะ'):'ยังไม่ตรวจยอดเข้าบัญชี'} onClick=${()=>setPay(b,st==='no'?'ok':'none')}>${box}${dot}${st==='ok'?html`<b>รับยอดแล้ว</b>`:st==='rj'?html`<b>ตีกลับ ไม่พบยอด</b>`:'ติ๊กรับยอด'}</button>
+      ${st==='no'&&canEdit?html`<button className="text-xs rounded-full border border-red-400/60 text-red-300 px-2 py-0.5 hover:bg-red-500/20" onClick=${()=>setPay(b,'reject')}>ตีกลับ</button>`:null}
+      ${st==='rj'?html`<button className="text-xs rounded-full border border-white/40 px-2 py-0.5 hover:bg-white/10" onClick=${()=>setMsgTxt(rejectMsg(b))}>ข้อความแจ้งลูกค้า</button>`:null}
+    </div>`;
+  };
   const fld=(l,v,f,ph,type)=>html`<label className="block text-xs text-white/60">${l}<input type=${type||'text'} className="inp mt-1" placeholder=${ph||''} value=${v} onChange=${e=>f(e.target.value)}/></label>`;
   const payBox=(o,set)=>html`<div className="space-y-2">
     <div className="grid grid-cols-2 gap-2">${[[true,'ชำระแล้ว'],[false,'ชำระภายหลัง']].map(([v,l])=>html`<button key=${l} onClick=${()=>set({...o,paid:v,slip:v&&!o.slip?hm(new Date()):o.slip})} className=${'rounded-xl py-2 text-sm border transition '+(o.paid===v?(v?'bg-emerald-600 border-emerald-400':'bg-amber-600 border-amber-400'):'border-white/25')}>${l}</button>`)}</div>
@@ -660,7 +680,7 @@ function App(){
     const n=booked.size,free=SELL-n;
     const rc=bookings.reduce((s,b)=>s+b.tables.filter(t=>t.rcv).length,0);
     const beerPaid=bookings.filter(b=>b.paid).reduce((s,b)=>s+beers(b),0),beerAll=bookings.reduce((s,b)=>s+beers(b),0);
-    const vSum=bookings.filter(b=>b.paid&&b.verified).reduce((s,b)=>s+(b.paidAmt||0),0),uSum=bookings.filter(b=>b.paid&&!b.verified).reduce((s,b)=>s+(b.paidAmt||0),0),uCnt=bookings.filter(b=>b.paid&&!b.verified).length;
+    const vSum=bookings.filter(b=>b.paid&&b.verified).reduce((s,b)=>s+(b.paidAmt||0),0),uSum=bookings.filter(b=>b.paid&&!b.verified&&!b.rejected).reduce((s,b)=>s+(b.paidAmt||0),0),uCnt=bookings.filter(b=>b.paid&&!b.verified&&!b.rejected).length,rjCnt=bookings.filter(b=>b.paid&&b.rejected).length;
     const qq=q.trim().toUpperCase();
     const hit=b=>!qq||(qq[0]==='-'?b.tables.some(t=>String(t.id).toUpperCase()===qq.slice(1)):((idOf(b)||'').toUpperCase().includes(qq)||b.tables.some(t=>((idOf(b)||'')+'-'+t.id).toUpperCase().includes(qq))||b.name.toUpperCase().includes(qq)||String(b.phone).includes(qq)));
     const rows=[...bookings].sort((a,b)=>bMin(a)-bMin(b)).filter(hit);
@@ -674,7 +694,7 @@ function App(){
     const card=(l,v,ic,sub)=>html`<div className="glass p-5"><div className="flex items-center gap-2 text-white/60 text-sm">${I(ic)}${l}</div><div className="text-2xl font-extrabold mt-1 neon">${v}</div>${sub&&html`<div className="text-xs text-white/50 mt-1">${sub}</div>`}</div>`;
     return html`<div className="fade space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">แดชบอร์ดผู้ดูแลระบบ</h2><div className="text-sm text-white/70 flex items-center gap-3"><span>${auth?auth.phone+' · '+({owner:'เจ้าของระบบ',staff:'Staff',admin:'ผู้ดูแล (ดูอย่างเดียว)'}[auth.role]||auth.role):''}</span><button className="border border-white/30 rounded-lg px-3 py-1 hover:bg-white/10" onClick=${logout}>ออกจากระบบ</button></div></div>
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-4">${card('ยอดที่ชำระแล้ว','฿'+fmt(bookings.reduce((s,b)=>s+(b.paidAmt||0),0)),'Banknote')}${card('ค้างโอน','฿'+fmt(bookings.reduce((s,b)=>s+Math.max(0,owe(b)),0)),'Hourglass')}${card('จองแล้ว / ว่าง',n+' / '+free,'Armchair')}${card('จำนวนการจอง',bookings.length,'Ticket')}${card('รับโต๊ะแล้ว',rc+' / '+n,'CheckCircle2')}${card('เบียร์ฟรี (ชำระแล้ว / ภายหลัง)',beerPaid+' / '+(beerAll-beerPaid)+' ขวด','Beer','รวมทั้งหมด '+beerAll+' ขวด')}${card('ยอดเข้าจริง (ติ๊กตรวจแล้ว)','฿'+fmt(vSum),'BadgeCheck','รอตรวจ ฿'+fmt(uSum)+' ('+uCnt+' รายการ)')}</div>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-4">${card('ยอดที่ชำระแล้ว','฿'+fmt(bookings.reduce((s,b)=>s+(b.paidAmt||0),0)),'Banknote')}${card('ค้างโอน','฿'+fmt(bookings.reduce((s,b)=>s+Math.max(0,owe(b)),0)),'Hourglass')}${card('จองแล้ว / ว่าง',n+' / '+free,'Armchair')}${card('จำนวนการจอง',bookings.length,'Ticket')}${card('รับโต๊ะแล้ว',rc+' / '+n,'CheckCircle2')}${card('เบียร์ฟรี (ชำระแล้ว / ภายหลัง)',beerPaid+' / '+(beerAll-beerPaid)+' ขวด','Beer','รวมทั้งหมด '+beerAll+' ขวด')}${card('ยอดเข้าจริง (ติ๊กตรวจแล้ว)','฿'+fmt(vSum),'BadgeCheck','รอตรวจ ฿'+fmt(uSum)+' ('+uCnt+' รายการ)'+(rjCnt?' · ตีกลับ '+rjCnt:''))}</div>
       <div className="glass p-1"><div className="h-3 rounded-full bg-fuchsia-500" style=${{width:(n/SELL*100)+'%',transition:'width .5s'}}></div></div>
       ${canEdit&&scanBox()}
       ${plan()}
@@ -705,7 +725,7 @@ function App(){
     ${lineModal()}
     ${zoomModal()}
     ${imgModal()}
-    ${slipModal()}
+    ${slipModal()}${msgModal()}
     ${toast&&html`<div className="fade fixed left-1/2 -translate-x-1/2 bottom-24 z-50 glass px-5 py-3 text-sm bg-black/80">${toast}</div>`}
   </div>`;
 }
